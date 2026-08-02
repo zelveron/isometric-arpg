@@ -48,7 +48,7 @@ canvas{display:block}
 #inv-popup{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,30,0.95);border:2px solid #555;border-radius:14px;padding:12px;z-index:20;display:none;min-width:280px;max-height:75vh;overflow-y:auto;color:#fff}
 #inv-popup h3{text-align:center;margin-bottom:8px;font-size:13px}
 .inv-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
-.inv-slot{aspect-ratio:1;background:rgba(255,255,255,0.05);border:1px solid #444;border-radius:3px;font-size:8px;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer}
+.inv-slot{aspect-ratio:1;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);border-radius:3px;font-size:8px;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;color:#555;min-width:26px}
 .inv-slot:active{background:rgba(240,192,64,0.2)}
 .eqp-row{display:flex;gap:2px;margin-bottom:8px}
 .eqp-slot{flex:1;aspect-ratio:1;background:rgba(255,255,255,0.03);border:1px solid #555;border-radius:3px;font-size:7px;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer}
@@ -406,8 +406,8 @@ function updateCharTab(){
 }
 $('menu-char').addEventListener('click',()=>{$('char-popup').style.display='block';updateCharTab()});
 $('menu-char').addEventListener('touchend',e=>{e.preventDefault();$('char-popup').style.display='block';updateCharTab()});
-$('menu-inv').addEventListener('click',()=>{invPopup.style.display='block';updInv()});
-$('menu-inv').addEventListener('touchend',e=>{e.preventDefault();invPopup.style.display='block';updInv()});
+$('menu-inv').addEventListener('click',()=>{invPopup.style.display='block';try{updInv()}catch(e){}});
+$('menu-inv').addEventListener('touchend',e=>{e.preventDefault();invPopup.style.display='block';try{updInv()}catch(e){}});
 $('menu-skills').addEventListener('click',()=>{addLog('Skills: '+P.skills.map(s=>s.icon+s.name).join(', '))});
 $('menu-skills').addEventListener('touchend',e=>{e.preventDefault();addLog('Skills: '+P.skills.map(s=>s.icon+s.name).join(', '))});
 $('char-close').addEventListener('click',()=>{$('char-popup').style.display='none'});

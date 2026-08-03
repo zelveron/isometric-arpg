@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Isometric ARPG</title>
+<meta name="theme-color" content="#0a0a1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{overflow:hidden;background:#111;font-family:'Segoe UI',sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -19,6 +24,7 @@ canvas{display:block}
 .class-card .desc{color:#999;font-size:9px;margin-top:3px;line-height:1.3}
 .class-card .stats{color:#aaa;font-size:8px;margin-top:4px}
 #start-btn{margin-top:18px;padding:14px 50px;background:linear-gradient(135deg,#f0c040,#c08020);color:#1a1a1a;border:none;border-radius:25px;font-size:16px;font-weight:bold;cursor:pointer;display:none}
+#continue-btn{margin-top:10px;padding:10px 30px;background:rgba(100,200,100,0.15);color:#8f8;border:1px solid #4a4;border-radius:20px;font-size:13px;cursor:pointer}
 #game-ui{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
 #game-ui>*{pointer-events:auto}
 #top-bar{position:absolute;top:8px;left:8px;right:8px;display:flex;align-items:center;gap:6px}
@@ -42,8 +48,6 @@ canvas{display:block}
 .potion-btn{font-size:10px!important}
 .stat-btn{padding:8px 4px;background:rgba(255,255,255,0.06);border:1px solid #444;border-radius:8px;color:#fff;cursor:pointer;font-size:11px}
 .stat-btn:active{background:rgba(240,192,64,0.2);border-color:#f0c040}
-.mob-label{position:fixed;color:#fff;font-size:8px;font-weight:bold;text-shadow:0 0 5px #000;pointer-events:none;z-index:11;transform:translate(-50%,-50%);white-space:nowrap}
-.npc-label{position:fixed;color:#ffcc00;font-size:9px;font-weight:bold;text-shadow:0 0 6px #000;pointer-events:none;z-index:11;transform:translate(-50%,0);white-space:nowrap}
 #target-ui{position:absolute;top:50%;left:50%;color:#ff4444;font-size:18px;font-weight:bold;transform:translate(-50%,-50%);text-shadow:0 0 8px #f00;pointer-events:none;display:none}
 #inv-popup{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,30,0.95);border:2px solid #555;border-radius:14px;padding:12px;z-index:20;display:none;min-width:280px;max-height:75vh;overflow-y:auto;color:#fff}
 #inv-popup h3{text-align:center;margin-bottom:8px;font-size:13px}
@@ -64,565 +68,86 @@ canvas{display:block}
 #death-popup h3{color:#e74c3c;font-size:16px;margin-bottom:6px}
 #death-popup p{font-size:11px;color:#aaa;margin-bottom:10px}
 #death-popup button{display:block;width:100%;margin:6px 0;padding:10px;background:rgba(231,76,60,0.3);border:1px solid #e74c3c;border-radius:8px;color:#fff;font-size:13px;cursor:pointer}
-.npc-label{position:absolute;color:#fff;font-size:9px;font-weight:bold;text-shadow:0 0 6px #000;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap}
 </style>
 </head>
 <body>
-
 <div id="char-create">
-  <h1>Choose Your Hero</h1>
-  <div class="subtitle">Select a class to begin</div>
-  <div class="class-grid">
-    <div class="class-card" data-class="warrior" onclick="selectClass('warrior')"><div class="icon">🛡️</div><div class="name">Warrior</div><div class="desc">Tank. High HP & defense.</div><div class="stats">❤️220 ⚔️18 🛡️12</div></div>
-    <div class="class-card" data-class="rogue" onclick="selectClass('rogue')"><div class="icon">🗡️</div><div class="name">Rogue</div><div class="desc">Fast dual-wield. Crits!</div><div class="stats">❤️140 ⚔️24 🏃Fast</div></div>
-    <div class="class-card" data-class="mage" onclick="selectClass('mage')"><div class="icon">🔮</div><div class="name">Mage</div><div class="desc">Ranged spells. High dmg.</div><div class="stats">❤️110 ⚔️32 💧130</div></div>
-    <div class="class-card" data-class="priest" onclick="selectClass('priest')"><div class="icon">✨</div><div class="name">Priest</div><div class="desc">Healer & buffer.</div><div class="stats">❤️160 ⚔️14 💚Heals</div></div>
-  </div>
-  <button id="start-btn" onclick="startGame()">START GAME</button>
-  <button id="continue-btn" style="display:none;margin-top:10px;padding:10px 30px;background:rgba(100,200,100,0.15);color:#8f8;border:1px solid #4a4;border-radius:20px;font-size:13px;cursor:pointer" onclick="loadGame()">📂 Continue</button>
+<h1>Choose Your Hero</h1>
+<div class="subtitle">Select a class to begin</div>
+<div class="class-grid">
+<div class="class-card" data-class="warrior" onclick="selectClass('warrior')"><div class="icon">🛡️</div><div class="name">Warrior</div><div class="desc">Tank. High HP &amp; defense.</div><div class="stats">❤️220 ⚔️18 🛡️12</div></div>
+<div class="class-card" data-class="rogue" onclick="selectClass('rogue')"><div class="icon">🗡️</div><div class="name">Rogue</div><div class="desc">Fast dual-wield. Crits!</div><div class="stats">❤️140 ⚔️24 🏃Fast</div></div>
+<div class="class-card" data-class="mage" onclick="selectClass('mage')"><div class="icon">🔮</div><div class="name">Mage</div><div class="desc">Ranged spells. High dmg.</div><div class="stats">❤️110 ⚔️32 💧130</div></div>
+<div class="class-card" data-class="priest" onclick="selectClass('priest')"><div class="icon">✨</div><div class="name">Priest</div><div class="desc">Healer &amp; buffer.</div><div class="stats">❤️160 ⚔️14 💚Heals</div></div>
 </div>
-
+<button id="start-btn" onclick="startGame()">START GAME</button>
+<button id="continue-btn" style="display:none" onclick="loadGame()">📂 Continue</button>
+</div>
 <div id="game-ui">
-  <div id="top-bar"><div id="hp-mp"><div class="hp-line"><div class="hp-fill" id="hp-fill" style="width:100%"></div><span class="bar-num" id="hp-num">200/200</span></div><div class="mp-line"><div class="mp-fill" id="mp-fill" style="width:100%"></div><span class="bar-num" id="mp-num">80/80</span></div><div id="exp-bar"><div id="exp-fill" style="width:0%"></div></div></div><div id="lvl-badge">Lv.1</div><button id="save-btn" style="font-size:10px;padding:2px 6px;background:rgba(100,200,100,0.2);color:#8f8;border:1px solid #4a4;border-radius:4px;cursor:pointer;margin-left:4px">💾</button></div>
-  <div id="map-name">Town</div>
-  <div id="target-ui">🎯</div>
-  <div id="loot-log"></div>
-  <div id="move-zone"><div id="move-stick"><div class="thumb"></div></div></div>
-  <div id="skill-panel">
-    <button class="skill-btn" id="sk0">🔥<div class="cd-overlay" style="display:none"></div></button>
-    <button class="skill-btn" id="sk1">💥<div class="cd-overlay" style="display:none"></div></button>
-    <button class="skill-btn" id="sk2">⚡<div class="cd-overlay" style="display:none"></div></button>
-    <button class="skill-btn" id="attack-btn">⚔️</button>
-    <button class="skill-btn potion-btn" id="hp-potion" style="background:rgba(200,50,50,0.4);border-color:#e74c3c;font-size:12px">🧪0</button>
-    <button class="skill-btn potion-btn" id="mp-potion" style="background:rgba(40,80,180,0.4);border-color:#3498db;font-size:12px">💧0</button>
-  </div>
-  <!-- Bottom Menu -->
-  <div id="bottom-menu" style="position:absolute;bottom:15px;left:50%;transform:translateX(-50%);display:flex;gap:8px">
-    <button id="menu-inv" style="padding:8px 16px;border-radius:20px;background:rgba(0,0,0,0.7);border:1px solid #555;color:#fff;font-size:13px;cursor:pointer">🎒 Inv</button>
-    <button id="menu-char" style="padding:8px 16px;border-radius:20px;background:rgba(0,0,0,0.7);border:1px solid #555;color:#fff;font-size:13px;cursor:pointer">👤 Char</button>
-    <button id="menu-skills" style="padding:8px 16px;border-radius:20px;background:rgba(0,0,0,0.7);border:1px solid #555;color:#fff;font-size:13px;cursor:pointer">⚡ Skills</button>
-  </div>
-  <div id="inv-popup"><h3>Inventory</h3><div class="eqp-row"><div class="eqp-slot">⚔️Wpn</div><div class="eqp-slot">🛡️Arm</div><div class="eqp-slot">⛑️Hel</div><div class="eqp-slot">🧤Glv</div><div class="eqp-slot">👢Bts</div><div class="eqp-slot">💍Acc</div></div><div class="inv-grid" id="inv-grid"></div><button id="inv-close">Close</button></div>
-  <div id="npc-window"><h3 id="npc-title"></h3><div class="npc-desc" id="npc-desc"></div><div id="npc-actions"></div><button class="npc-close" id="npc-close">Close</button></div>
-  <div id="char-popup" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,30,0.95);border:2px solid #555;border-radius:14px;padding:14px;z-index:20;display:none;min-width:260px;color:#fff;font-size:12px;text-align:center">
-    <h3 style="margin-bottom:8px;color:#f0c040">👤 Character</h3>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;text-align:left;margin-bottom:8px">
-      <div>Lv.<span id="cs-lv">1</span> ⭐<span id="cs-exp">0/100</span></div><div>ATK: <span id="cs-atk">15</span></div>
-      <div>❤️ HP: <span id="cs-hp">200</span></div><div>🛡️ DEF: <span id="cs-def">5</span></div>
-      <div>💧 Mana: <span id="cs-mp">80</span></div><div>🏃 SPD: <span id="cs-spd">7</span></div>
-    </div>
-    <div style="color:#f0c040;margin-bottom:4px">Stat Points: <span id="cs-pts">0</span></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
-      <button class="stat-btn" data-stat="str">💪 STR <span id="cs-str">5</span> +</button>
-      <button class="stat-btn" data-stat="dex">🏃 DEX <span id="cs-dex">5</span> +</button>
-      <button class="stat-btn" data-stat="int">📖 INT <span id="cs-int">5</span> +</button>
-      <button class="stat-btn" data-stat="hpStat">❤️ HP <span id="cs-hs">5</span> +</button>
-    </div>
-    <p style="color:#aaa;font-size:9px;margin:6px 0 0">STR=War|DEX=Rog|INT=Mage/Pri|HP=All</p>
-    <button id="char-close" style="width:100%;margin-top:8px;padding:8px;background:#c0392b;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:12px">Close</button>
-  </div>
-  <div id="death-popup"><h3>💀 You Died!</h3><p id="death-exp"></p><button id="death-respawn">Respawn at Town</button></div>
+<div id="top-bar"><div id="hp-mp"><div class="hp-line"><div class="hp-fill" id="hp-fill" style="width:100%"></div><span class="bar-num" id="hp-num">200/200</span></div><div class="mp-line"><div class="mp-fill" id="mp-fill" style="width:100%"></div><span class="bar-num" id="mp-num">80/80</span></div><div id="exp-bar"><div id="exp-fill" style="width:0%"></div></div></div><div id="lvl-badge">Lv.1</div><button id="save-btn" style="font-size:10px;padding:2px 6px;background:rgba(100,200,100,0.2);color:#8f8;border:1px solid #4a4;border-radius:4px;cursor:pointer;margin-left:4px">💾</button></div>
+<div id="map-name">Town</div>
+<div id="target-ui">🎯</div>
+<div id="loot-log"></div>
+<div id="move-zone"><div id="move-stick"><div class="thumb"></div></div></div>
+<div id="skill-panel">
+<button class="skill-btn" id="sk0">🔥<div class="cd-overlay" style="display:none"></div></button>
+<button class="skill-btn" id="sk1">💥<div class="cd-overlay" style="display:none"></div></button>
+<button class="skill-btn" id="sk2">⚡<div class="cd-overlay" style="display:none"></div></button>
+<button class="skill-btn" id="attack-btn">⚔️</button>
+<button class="skill-btn potion-btn" id="hp-potion" style="background:rgba(200,50,50,0.4);border-color:#e74c3c;font-size:12px">🧪0</button>
+<button class="skill-btn potion-btn" id="mp-potion" style="background:rgba(40,80,180,0.4);border-color:#3498db;font-size:12px">💧0</button>
 </div>
-
+<div id="bottom-menu" style="position:absolute;bottom:15px;left:50%;transform:translateX(-50%);display:flex;gap:8px">
+<button id="menu-inv" style="padding:8px 16px;border-radius:20px;background:rgba(0,0,0,0.7);border:1px solid #555;color:#fff;font-size:13px;cursor:pointer">🎒 Inv</button>
+<button id="menu-char" style="padding:8px 16px;border-radius:20px;background:rgba(0,0,0,0.7);border:1px solid #555;color:#fff;font-size:13px;cursor:pointer">👤 Char</button>
+<button id="menu-skills" style="padding:8px 16px;border-radius:20px;background:rgba(0,0,0,0.7);border:1px solid #555;color:#fff;font-size:13px;cursor:pointer">⚡ Skills</button>
+</div>
+<div id="inv-popup"><h3>Inventory</h3><div class="eqp-row"><div class="eqp-slot">⚔️Wpn</div><div class="eqp-slot">🛡️Arm</div><div class="eqp-slot">⛑️Hel</div><div class="eqp-slot">🧤Glv</div><div class="eqp-slot">👢Bts</div><div class="eqp-slot">💍Acc</div></div><div class="inv-grid" id="inv-grid"></div><button id="inv-close">Close</button></div>
+<div id="npc-window"><h3 id="npc-title"></h3><div class="npc-desc" id="npc-desc"></div><div id="npc-actions"></div><button class="npc-close" id="npc-close">Close</button></div>
+<div id="char-popup" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,30,0.95);border:2px solid #555;border-radius:14px;padding:14px;z-index:20;display:none;min-width:260px;color:#fff;font-size:12px;text-align:center">
+<h3 style="margin-bottom:8px;color:#f0c040">👤 Character</h3>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;text-align:left;margin-bottom:8px">
+<div>Lv.<span id="cs-lv">1</span> ⭐<span id="cs-exp">0/100</span></div><div>ATK: <span id="cs-atk">15</span></div>
+<div>❤️ HP: <span id="cs-hp">200</span></div><div>🛡️ DEF: <span id="cs-def">5</span></div>
+<div>💧 Mana: <span id="cs-mp">80</span></div><div>🏃 SPD: <span id="cs-spd">7</span></div>
+</div>
+<div style="color:#f0c040;margin-bottom:4px">Stat Points: <span id="cs-pts">0</span></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
+<button class="stat-btn" data-stat="str">💪 STR <span id="cs-str">5</span> +</button>
+<button class="stat-btn" data-stat="dex">🏃 DEX <span id="cs-dex">5</span> +</button>
+<button class="stat-btn" data-stat="int">📖 INT <span id="cs-int">5</span> +</button>
+<button class="stat-btn" data-stat="hpStat">❤️ HP <span id="cs-hs">5</span> +</button>
+</div>
+<p style="color:#aaa;font-size:9px;margin:6px 0 0">STR=War | DEX=Rog | INT=Mage/Pri | HP=All</p>
+<button id="char-close" style="width:100%;margin-top:8px;padding:8px;background:#c0392b;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:12px">Close</button>
+</div>
+<div id="death-popup"><h3>💀 You Died!</h3><p id="death-exp"></p><button id="death-respawn">Respawn at Town</button></div>
+</div>
 <script>
-// Global functions for inline onclick (must be before module)
 var selectedClass=null;
-function selectClass(cls){selectedClass=cls;document.querySelectorAll('.class-card').forEach(x=>x.classList.remove('selected'));document.querySelector('[data-class="'+cls+'"]').classList.add('selected');document.getElementById('start-btn').style.display='block'}
+function selectClass(cls){selectedClass=cls;document.querySelectorAll('.class-card').forEach(function(x){x.classList.remove('selected')});document.querySelector('[data-class="'+cls+'"]').classList.add('selected');document.getElementById('start-btn').style.display='block'}
 function loadGame(){window._loadGame=true;document.getElementById('start-btn').click()}
-// Show continue button if save exists
 if(localStorage.getItem('arpg_save'))document.getElementById('continue-btn').style.display='block';
 </script>
-<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
-
+<script src="js/lib/three.min.js"></script>
+<script src="js/data/classes.js"></script>
+<script src="js/data/items.js"></script>
+<script src="js/data/maps.js"></script>
+<script src="js/state.js"></script>
+<script src="js/systems/hud.js"></script>
+<script src="js/systems/inventory.js"></script>
+<script src="js/systems/combat.js"></script>
+<script src="js/systems/player.js"></script>
+<script src="js/systems/world.js"></script>
+<script src="js/main.js"></script>
 <script>
-const $=id=>document.getElementById(id);
-const charCreate=$('char-create'),gameUI=$('game-ui');
-const hpFill=$('hp-fill'),mpFill=$('mp-fill'),expFill=$('exp-fill'),lvlBadge=$('lvl-badge'),mapNameEl=$('map-name');
-const lootLog=$('loot-log'),targetUI=$('target-ui'),invPopup=$('inv-popup'),invGrid=$('inv-grid');
-const startBtn=$('start-btn');
-const skEls=[$('sk0'),$('sk1'),$('sk2')];
-
-// Three.js setup
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
-renderer.setSize(window.innerWidth,window.innerHeight);renderer.shadowMap.enabled=true;
-document.body.appendChild(renderer.domElement);
-const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(50,window.innerWidth/window.innerHeight,1,150);
-camera.position.set(15,20,15);camera.lookAt(0,0,0);
-scene.add(new THREE.AmbientLight(0x8899aa,1.2));
-const sun=new THREE.DirectionalLight(0xffeedd,3);sun.position.set(20,30,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
-
-// Helper
-const mat=(c,e=false)=>new THREE.MeshStandardMaterial({color:c,roughness:0.5,emissive:e?c:0,emissiveIntensity:e?0.2:0});
-const bmat=c=>new THREE.MeshBasicMaterial({color:c});
-
-// === CLASS DEFINITIONS ===
-const CLASSES={
-  warrior:{name:'Warrior',icon:'🛡️',hp:220,mhp:220,mana:60,mmana:60,atk:18,def:12,spd:5.5,color:0xcc6644,str:8,dex:4,int:3,hpStat:7,statScale:'str',
-    skills:[{name:'Shield Bash',icon:'🛡️',type:'melee',dmg:25,cd:1.8,mana:8,range:2.5,clr:0xff8844},{name:'War Cry',icon:'📢',type:'aoe',dmg:15,cd:6,mana:20,range:4,clr:0xffaa44},{name:'Charge',icon:'💨',type:'dash',dmg:20,cd:4,mana:12,range:7,clr:0xffcc66}]},
-  rogue:{name:'Rogue',icon:'🗡️',hp:140,mhp:140,mana:70,mmana:70,atk:24,def:6,spd:8,color:0x44cc44,str:4,dex:8,int:3,hpStat:5,statScale:'dex',
-    skills:[{name:'Backstab',icon:'🗡️',type:'melee',dmg:35,cd:1.5,mana:10,range:2,clr:0x44ff44},{name:'Poison Dart',icon:'🐍',type:'projectile',dmg:20,cd:3,mana:15,range:10,clr:0x88ff44},{name:'Shadow Step',icon:'🌑',type:'dash',dmg:15,cd:3,mana:12,range:9,clr:0x22aa44}]},
-  mage:{name:'Mage',icon:'🔮',hp:110,mhp:110,mana:130,mmana:130,atk:32,def:4,spd:5.5,color:0x6644cc,str:2,dex:3,int:10,hpStat:4,statScale:'int',
-    skills:[{name:'Fireball',icon:'🔥',type:'projectile',dmg:35,cd:2,mana:12,range:14,clr:0xff4400},{name:'Frost Nova',icon:'❄️',type:'aoe',dmg:45,cd:5,mana:25,range:5,clr:0x44aaff},{name:'Teleport',icon:'✨',type:'dash',dmg:0,cd:4,mana:15,range:10,clr:0xaa44ff}]},
-  priest:{name:'Priest',icon:'✨',hp:160,mhp:160,mana:110,mmana:110,atk:14,def:8,spd:5.5,color:0xffff44,str:3,dex:3,int:8,hpStat:6,statScale:'int',
-    skills:[{name:'Smite',icon:'⚡',type:'projectile',dmg:22,cd:2,mana:10,range:12,clr:0xffff88},{name:'Holy Light',icon:'💛',type:'aoe',dmg:-25,cd:8,mana:30,range:5,clr:0xffff44},{name:'Blessing',icon:'🙏',type:'dash',dmg:-10,cd:5,mana:20,range:0,clr:0xffffff}]}
-};
-
-let P={go:null,hp:200,mhp:200,mana:80,mmana:80,lv:1,exp:0,reqExp:100,atk:15,def:5,spd:7,skills:[],cds:[],map:'town',str:5,dex:5,int:5,hpStat:5,statPts:0};
-let PCLS=null, gameTime=0, targetMob=null, gold=100, bankGold=0;
-let mobs=[], projectiles=[], worldLoot=[];
-let mapData=null, mapObs={trees:[],portals:[],npcs:[]};
-const MAX_MOBS=6;
-
-// === MAPS ===
-const MAPS={
-  town:{name:'Town',sky:0x8899cc,gnd:0x8a7a5a,fogN:15,fogF:60,mobs:null,
-    npcs:[{n:'Blacksmith',p:[5,0,8],c:0xcc8844,t:'upgrade',d:'Upgrade weapons & armor'},{n:'Merchant',p:[-6,0,5],c:0x44aacc,t:'shop',d:'Buy & sell items'},{n:'Priestess',p:[8,0,-4],c:0xffaacc,t:'heal',d:'Healing & potions'},{n:'Banker',p:[-6,0,-5],c:0xddcc44,t:'bank',d:'Store your gold'}],
-    portals:[{n:'Forest',tgt:'forest',p:[0,0,-18]},{n:'Dungeon',tgt:'dungeon',p:[0,0,18]}]},
-  forest:{name:'Dark Forest',sky:0x335533,gnd:0x2d5a1e,fogN:10,fogF:50,
-    mobs:[{n:'Wolf',hp:80,atk:12,spd:3.5,exp:40,c:0x888888,dc:0.4},{n:'Goblin',hp:50,atk:8,spd:2.5,exp:25,c:0x66aa44,dc:0.3},{n:'Treant',hp:150,atk:20,spd:1.8,exp:90,c:0x448844,dc:0.6}],
-    npcs:[],portals:[{n:'Town',tgt:'town',p:[0,0,-18]}]},
-  dungeon:{name:'Dark Dungeon',sky:0x221122,gnd:0x332233,fogN:8,fogF:40,
-    mobs:[{n:'Skeleton',hp:100,atk:16,spd:2.8,exp:55,c:0xcccccc,dc:0.45},{n:'Wraith',hp:70,atk:22,spd:4,exp:65,c:0x8844cc,dc:0.5},{n:'Golem',hp:200,atk:25,spd:1.5,exp:120,c:0x888888,dc:0.7}],
-    npcs:[],portals:[{n:'Town',tgt:'town',p:[0,0,-18]}]}
-};
-
-// === ITEMS (tiered: c=common, r=rare, e=epic, l=legendary) ===
-const TIERS={c:{n:'Common',clr:0x999999,mult:1,costMul:1,reqMul:1},r:{n:'Rare',clr:0x4488ff,mult:1.4,costMul:3,reqMul:1.5},e:{n:'Epic',clr:0xaa44ff,mult:1.9,costMul:6,reqMul:2.2},l:{n:'Legendary',clr:0xff8800,mult:2.5,costMul:12,reqMul:3}};
-const ITEMS=[
-  // Warrior weapons (str req)
-  {id:0,n:'Short Sword',t:'weapon',cls:'warrior',icon:'⚔️',tier:'c',atk:6,strB:2,reqStat:'str',reqVal:8,cost:80},
-  {id:1,n:'Battle Axe',t:'weapon',cls:'warrior',icon:'🪓',tier:'r',atk:12,strB:4,reqStat:'str',reqVal:14,cost:250},
-  {id:2,n:'Greatsword',t:'weapon',cls:'warrior',icon:'🗡️',tier:'e',atk:20,strB:7,reqStat:'str',reqVal:22,cost:550},
-  // Rogue weapons (dex req)
-  {id:3,n:'Dagger',t:'weapon',cls:'rogue',icon:'🔪',tier:'c',atk:7,dexB:2,reqStat:'dex',reqVal:8,cost:80},
-  {id:4,n:'Kris',t:'weapon',cls:'rogue',icon:'🗡️',tier:'r',atk:14,dexB:4,reqStat:'dex',reqVal:14,cost:250},
-  {id:5,n:'Shadow Blade',t:'weapon',cls:'rogue',icon:'🌑',tier:'e',atk:22,dexB:7,reqStat:'dex',reqVal:22,cost:550},
-  // Mage weapons (int req)
-  {id:6,n:'Apprentice Staff',t:'weapon',cls:'mage',icon:'🪄',tier:'c',atk:8,intB:3,reqStat:'int',reqVal:10,cost:80},
-  {id:7,n:'Wizard Staff',t:'weapon',cls:'mage',icon:'🔮',tier:'r',atk:16,intB:5,reqStat:'int',reqVal:16,cost:250},
-  {id:8,n:'Arcane Staff',t:'weapon',cls:'mage',icon:'✨',tier:'e',atk:26,intB:8,reqStat:'int',reqVal:24,cost:550},
-  // Priest weapons (int req)
-  {id:9,n:'Holy Club',t:'weapon',cls:'priest',icon:'🏏',tier:'c',atk:5,intB:2,hpB:8,reqStat:'int',reqVal:8,cost:80},
-  {id:10,n:'Blessed Mace',t:'weapon',cls:'priest',icon:'🔨',tier:'r',atk:10,intB:4,hpB:16,reqStat:'int',reqVal:14,cost:250},
-  {id:11,n:'Divine Scepter',t:'weapon',cls:'priest',icon:'👑',tier:'e',atk:17,intB:7,hpB:28,reqStat:'int',reqVal:22,cost:550},
-  // Armor (all classes)
-  {id:12,n:'Leather Armor',t:'armor',cls:'all',icon:'🛡️',tier:'c',def:4,hpB:8,cost:70},
-  {id:13,n:'Chainmail',t:'armor',cls:'all',icon:'🛡️',tier:'r',def:8,hpB:18,cost:220},
-  {id:14,n:'Plate Armor',t:'armor',cls:'all',icon:'🛡️',tier:'e',def:14,hpB:32,cost:500},
-  // Helmets
-  {id:15,n:'Cloth Cap',t:'helmet',cls:'all',icon:'🧢',tier:'c',def:2,hpB:4,cost:50},
-  {id:16,n:'Iron Helm',t:'helmet',cls:'all',icon:'⛑️',tier:'r',def:4,hpB:10,cost:160},
-  {id:17,n:'Mythril Helm',t:'helmet',cls:'all',icon:'👑',tier:'e',def:7,hpB:18,cost:380},
-  // Gloves
-  {id:18,n:'Cloth Gloves',t:'gloves',cls:'all',icon:'🧤',tier:'c',atk:2,dexB:1,cost:50},
-  {id:19,n:'Leather Gloves',t:'gloves',cls:'all',icon:'🧤',tier:'r',atk:4,dexB:2,cost:160},
-  {id:20,n:'Gauntlets',t:'gloves',cls:'all',icon:'🧤',tier:'e',atk:7,dexB:4,cost:380},
-  // Boots
-  {id:21,n:'Sandals',t:'boots',cls:'all',icon:'👡',tier:'c',spdB:0.3,cost:50},
-  {id:22,n:'Leather Boots',t:'boots',cls:'all',icon:'👢',tier:'r',spdB:0.6,cost:160},
-  {id:23,n:'Greaves',t:'boots',cls:'all',icon:'👢',tier:'e',spdB:1.0,cost:380},
-  // Accessories
-  {id:24,n:'Copper Ring',t:'acc',cls:'all',icon:'💍',tier:'c',atk:2,intB:2,cost:60},
-  {id:25,n:'Silver Ring',t:'acc',cls:'all',icon:'💍',tier:'r',atk:4,intB:4,cost:180},
-  {id:26,n:'Ruby Ring',t:'acc',cls:'all',icon:'💍',tier:'e',atk:7,intB:7,cost:420},
-  {id:27,n:'Diamond Ring',t:'acc',cls:'all',icon:'💎',tier:'l',atk:11,intB:11,cost:900},
-  // Scrolls & Potions
-  {id:28,n:'Blessed Scroll',t:'scroll',cls:'all',icon:'📜',tier:'c',cost:200},
-  {id:29,n:'HP Potion',t:'hp_potion',cls:'all',icon:'🧪',heal:40,cost:30},
-  {id:30,n:'MP Potion',t:'mp_potion',cls:'all',icon:'💧',mana:40,cost:25},
-];
-function itemColor(it){return TIERS[it.tier]?TIERS[it.tier].clr:0x999999}
-function itemTierName(it){return TIERS[it.tier]?TIERS[it.tier].n:'Common'}
-function getItemStats(it){const t=TIERS[it.tier]||TIERS.c;const m=t.mult;
-  let s='';if(it.atk)s+='⚔️ATK +'+(it.atk*m).toFixed(0)+' ';if(it.def)s+='🛡️DEF +'+(it.def*m).toFixed(0)+' ';
-  if(it.strB)s+='💪STR +'+(it.strB*m).toFixed(0)+' ';if(it.dexB)s+='🏃DEX +'+(it.dexB*m).toFixed(0)+' ';
-  if(it.intB)s+='📖INT +'+(it.intB*m).toFixed(0)+' ';if(it.hpB)s+='❤️HP +'+(it.hpB*m).toFixed(0)+' ';
-  if(it.spdB)s+='🏃SPD +'+(it.spdB*m).toFixed(1)+' ';return s||'No stats'}
-function getScaledStat(it,key){const t=TIERS[it.tier]||TIERS.c;return (it[key]||0)*t.mult}
-const inv=Array(28).fill(null);
-const equip={weapon:null,armor:null,helmet:null,gloves:null,boots:null,acc:null};
-let hpPotions=0,mpPotions=0;
-
-// === 3D BUILDERS ===
-function mkPlayer(cls){
-  const g=new THREE.Group();
-  g.add((()=>{const b=new THREE.Mesh(new THREE.CapsuleGeometry(0.4,0.8,4,8),mat(cls.color));b.position.y=1;b.castShadow=true;return b})());
-  g.add((()=>{const h=new THREE.Mesh(new THREE.SphereGeometry(0.3,8,6),mat(0xffcc99));h.position.y=2.1;h.castShadow=true;return h})());
-  if(cls===CLASSES.warrior){const h=new THREE.Mesh(new THREE.CylinderGeometry(0.22,0.28,0.3,8),mat(0x886644));h.position.y=2.4;g.add(h)}
-  else if(cls===CLASSES.mage){const h=new THREE.Mesh(new THREE.ConeGeometry(0.28,0.5,8),mat(0x443388));h.position.y=2.5;g.add(h)}
-  else if(cls===CLASSES.rogue){const h=new THREE.Mesh(new THREE.ConeGeometry(0.2,0.4,6),mat(0x226622));h.position.y=2.45;h.rotation.z=0.3;g.add(h)}
-  [-0.1,0.1].forEach(x=>{const e=new THREE.Mesh(new THREE.SphereGeometry(0.05),mat(0));e.position.set(x,2.3,-0.22);g.add(e)});
-  return g;
-}
-function mkMob(def){
-  const g=new THREE.Group();
-  if(def.n==='Wolf'){g.add((()=>{const b=new THREE.Mesh(new THREE.BoxGeometry(0.7,0.5,1.2),mat(def.c));b.position.y=0.5;b.castShadow=true;return b})());g.add((()=>{const h=new THREE.Mesh(new THREE.ConeGeometry(0.3,0.6,6),mat(def.c));h.position.set(0,0.8,0.7);h.rotation.x=Math.PI/2;return h})())}
-  else if(def.n==='Treant'){g.add((()=>{const t=new THREE.Mesh(new THREE.CylinderGeometry(0.25,0.35,2),mat(0x664422));t.position.y=1;t.castShadow=true;return t})());g.add((()=>{const l=new THREE.Mesh(new THREE.SphereGeometry(1,6,4),mat(def.c));l.position.y=2.2;return l})())}
-  else if(def.n==='Skeleton'){g.add((()=>{const b=new THREE.Mesh(new THREE.CapsuleGeometry(0.3,0.7,4,6),mat(def.c));b.position.y=0.8;b.castShadow=true;return b})());g.add((()=>{const h=new THREE.Mesh(new THREE.SphereGeometry(0.25,6,4),mat(def.c));h.position.y=1.7;return h})())}
-  else if(def.n==='Wraith'){g.add((()=>{const b=new THREE.Mesh(new THREE.ConeGeometry(0.35,1.2,6),mat(def.c,true));b.position.y=0.6;b.castShadow=true;return b})())}
-  else if(def.n==='Golem'){g.add((()=>{const b=new THREE.Mesh(new THREE.BoxGeometry(1,1.8,1),mat(def.c));b.position.y=0.9;b.castShadow=true;return b})());g.add((()=>{const h=new THREE.Mesh(new THREE.BoxGeometry(0.6,0.6,0.6),mat(def.c));h.position.y=2.2;return h})())}
-  else{g.add((()=>{const b=new THREE.Mesh(new THREE.CapsuleGeometry(0.35,0.7,4,6),mat(def.c));b.position.y=0.7;b.castShadow=true;return b})());g.add((()=>{const h=new THREE.Mesh(new THREE.SphereGeometry(0.25,6,4),mat(def.c));h.position.y=1.5;return h})())}
-  const bg=new THREE.Mesh(new THREE.PlaneGeometry(1.4,0.14),new THREE.MeshBasicMaterial({color:0x333,side:THREE.DoubleSide}));bg.position.y=2.2;g.add(bg);
-  const fill=new THREE.Mesh(new THREE.PlaneGeometry(1.4,0.14),new THREE.MeshBasicMaterial({color:0xff0000,side:THREE.DoubleSide}));fill.position.y=2.2;fill.position.z=0.01;g.add(fill);
-  // HP text via CSS overlay
-  const txt=document.createElement('div');txt.style.cssText='position:fixed;color:#fff;font-size:8px;font-weight:bold;text-shadow:0 0 4px #000;pointer-events:none;z-index:11';txt.textContent=def.hp+'/'+def.hp;document.body.appendChild(txt);
-  g.userData={bar:fill,barTxt:txt};return g;
-}
-
-// === MAP BUILDER ===
-function buildMap(k){
-  mapObs.trees.forEach(t=>scene.remove(t));mapObs.portals.forEach(p=>scene.remove(p));mapObs.npcs.forEach(n=>{if(n.userData&&n.userData.label)n.userData.label.remove();scene.remove(n)});
-  mobs.forEach(m=>{if(m.selRing)scene.remove(m.selRing);if(m.go.userData.barTxt)m.go.userData.barTxt.remove();scene.remove(m.go)});worldLoot.forEach(l=>scene.remove(l.go));projectiles.forEach(p=>scene.remove(p.go));
-  mobs=[];worldLoot=[];projectiles=[];mapObs={trees:[],portals:[],npcs:[]};targetMob=null;targetUI.style.display='none';
-  const mp=MAPS[k];mapData=mp;P.map=k;mapNameEl.textContent=mp.name;
-  scene.background=new THREE.Color(mp.sky);scene.fog=new THREE.Fog(mp.sky,mp.fogN,mp.fogF);
-  const gnd=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshStandardMaterial({color:mp.gnd,roughness:0.9}));
-  gnd.rotation.x=-Math.PI/2;gnd.receiveShadow=true;scene.add(gnd);mapObs.ground=gnd;
-  for(let i=0;i<25;i++){const p=[(Math.random()-0.5)*55,0,(Math.random()-0.5)*55];if(Math.abs(p[0])<4&&Math.abs(p[2])<4)continue;
-    const t=k==='town'?mkTownDeco(p):mkTree(p,k==='dungeon');scene.add(t);mapObs.trees.push(t)}
-  if(mp.npcs)mp.npcs.forEach(n=>{const o=mkNPC(n);scene.add(o);mapObs.npcs.push(o)});
-  if(mp.portals)mp.portals.forEach(p=>{const o=mkPortal(p);scene.add(o);mapObs.portals.push(o)});
-  if(mp.mobs)for(let i=0;i<MAX_MOBS;i++)spawnMob();
-}
-function mkTownDeco(p){const g=new THREE.Group();g.add((()=>{const b=new THREE.Mesh(new THREE.BoxGeometry(1.5,1.2,1.5),mat(0xccaa88));b.position.set(p[0],0.6,p[2]);b.castShadow=true;return b})());g.add((()=>{const r=new THREE.Mesh(new THREE.ConeGeometry(1.2,0.8,4),mat(0x884422));r.position.set(p[0],1.6,p[2]);r.rotation.y=Math.PI/4;return r})());return g}
-function mkTree(p,dk){const g=new THREE.Group();g.add((()=>{const t=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.25,2),mat(0x664422));t.position.set(p[0],1,p[2]);t.castShadow=true;return t})());g.add((()=>{const l=new THREE.Mesh(new THREE.ConeGeometry(0.9,2,6),mat(dk?0x224422:0x337733));l.position.set(p[0],2.5,p[2]);return l})());return g}
-function mkNPC(d){const g=new THREE.Group();g.add((()=>{const b=new THREE.Mesh(new THREE.CapsuleGeometry(0.35,0.6,4,6),mat(d.c));b.position.set(d.p[0],1,d.p[2]);b.castShadow=true;return b})());g.add((()=>{const h=new THREE.Mesh(new THREE.SphereGeometry(0.25,6,4),mat(0xffcc99));h.position.set(d.p[0],2,d.p[2]);return h})());g.add((()=>{const r=new THREE.Mesh(new THREE.TorusGeometry(0.5,0.05,8,16),bmat(0xffcc00));r.rotation.x=-Math.PI/2;r.position.set(d.p[0],0.05,d.p[2]);return r})());g.userData={nd:d};const lbl=document.createElement('div');lbl.className='npc-label';lbl.textContent=d.n;lbl.style.cssText='position:fixed;z-index:12;pointer-events:none';document.body.appendChild(lbl);g.userData.label=lbl;return g}
-function mkPortal(d){const g=new THREE.Group();g.add((()=>{const r=new THREE.Mesh(new THREE.TorusGeometry(1.2,0.15,8,24),new THREE.MeshStandardMaterial({color:0x4488ff,emissive:0x2266cc,emissiveIntensity:0.8}));r.position.set(d.p[0],1.5,d.p[2]);return r})());g.add((()=>{const i=new THREE.Mesh(new THREE.CircleGeometry(1,16),new THREE.MeshBasicMaterial({color:0xaaccff,side:THREE.DoubleSide,transparent:true,opacity:0.5}));i.position.set(d.p[0],1.5,d.p[2]);return i})());[-0.8,0.8].forEach(x=>{g.add((()=>{const p=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.12,3),mat(0x888888));p.position.set(d.p[0]+x,1.5,d.p[2]);return p})())});g.userData={pd:d};return g}
-
-// === MOBS ===
-function spawnMob(){
-  if(!mapData||!mapData.mobs)return;const def=mapData.mobs[Math.floor(Math.random()*mapData.mobs.length)];const go=mkMob(def);
-  const a=Math.random()*Math.PI*2,d=8+Math.random()*18;go.position.set(Math.cos(a)*d,0.05,Math.sin(a)*d);go.userData.bar.scale.x=1;scene.add(go);
-  mobs.push({go,def,hp:def.hp,mhp:def.hp,spawn:go.position.clone(),state:'patrol',ptgt:new THREE.Vector3(go.position.x+(Math.random()-0.5)*8,0,go.position.z+(Math.random()-0.5)*8),pt:1+Math.random()*3,at:0,alive:true});
-}
-// === HUD ===
-function updateHUD(){hpFill.style.width=(P.hp/P.mhp*100)+'%';mpFill.style.width=(P.mana/P.mmana*100)+'%';expFill.style.width=(P.exp/P.reqExp*100)+'%';lvlBadge.textContent='Lv.'+P.lv;$('hp-num').textContent=Math.ceil(P.hp)+'/'+P.mhp;$('mp-num').textContent=Math.ceil(P.mana)+'/'+P.mmana;$('hp-potion').textContent='🧪'+hpPotions;$('mp-potion').textContent='💧'+mpPotions}
-function addLog(m){const d=document.createElement('div');d.textContent=m;lootLog.appendChild(d);setTimeout(()=>d.remove(),3000)}
-
-function dmgNum(pos,dmg){const d=document.createElement('div');d.textContent=Math.round(dmg);d.style.cssText='position:fixed;color:#ff4444;font-weight:bold;font-size:15px;pointer-events:none;z-index:30;transition:all 0.9s ease-out';const w=pos.clone().project(camera);d.style.left=((w.x*0.5+0.5)*window.innerWidth)+'px';d.style.top=((-w.y*0.5+0.5)*window.innerHeight)+'px';document.body.appendChild(d);requestAnimationFrame(()=>{d.style.transform='translateY(-35px)';d.style.opacity='0'});setTimeout(()=>d.remove(),1000)}
-
-function dmgMob(m,dmg){if(!m.alive)return;m.hp-=dmg;dmgNum(m.go.position.clone().add(new THREE.Vector3(0,2,0)),dmg);m.go.userData.bar.scale.x=Math.max(0,m.hp/m.mhp);if(m.go.userData.barTxt)m.go.userData.barTxt.textContent=m.go.userData.defName+' '+Math.ceil(m.hp)+'/'+m.mhp;if(m.hp<=0)killMob(m)}
-function killMob(m){m.alive=false;P.exp+=m.def.exp;while(P.exp>=P.reqExp)lvUp();
-  if(Math.random()<m.def.dc){
-    // Drop class-appropriate weapons or generic armor
-    const tierRoll=Math.random();
-    const tier=tierRoll<0.05?'l':tierRoll<0.2?'e':tierRoll<0.5?'r':'c';
-    const clsWeapons=ITEMS.filter(i=>i.t==='weapon'&&(i.cls===window.selectedClass||i.cls==='all')&&i.tier===tier);
-    const armorPool=ITEMS.filter(i=>['armor','helmet','gloves','boots','acc'].includes(i.t)&&i.cls==='all'&&i.tier===tier);
-    const pool=[...clsWeapons,...armorPool];
-    const it=pool.length>0?pool[Math.floor(Math.random()*pool.length)]:ITEMS[29];
-    spawnLoot(it,m.go.position);
-  }
-  gold+=Math.floor(Math.random()*15)+5;
-  for(let i=0;i<8;i++){const p=new THREE.Mesh(new THREE.SphereGeometry(0.08),bmat(m.def.c));p.position.copy(m.go.position);p.userData={v:new THREE.Vector3((Math.random()-0.5)*3,Math.random()*4,(Math.random()-0.5)*3)};scene.add(p);setTimeout(()=>scene.remove(p),600)}
-  setTimeout(()=>{if(m.go.userData.barTxt)m.go.userData.barTxt.remove();if(m.selRing)scene.remove(m.selRing);scene.remove(m.go);mobs=mobs.filter(x=>x!==m)},400);if(targetMob===m){targetMob=null;targetUI.style.display='none'}updateHUD()}
-function spawnLoot(it,pos){const go=new THREE.Mesh(new THREE.BoxGeometry(0.35,0.35,0.35),
-    new THREE.MeshStandardMaterial({color:itemColor(it),emissive:itemColor(it),emissiveIntensity:0.4}));
-  go.position.set(pos.x,0.5,pos.z);go.castShadow=true;scene.add(go);worldLoot.push({go,it,sp:gameTime})}
-function lvUp(){P.exp-=P.reqExp;P.lv++;P.reqExp=Math.floor(100*Math.pow(1.5,P.lv-1));P.statPts+=5;recalc();P.hp=P.mhp;P.mana=P.mmana;
-  const r=new THREE.Mesh(new THREE.RingGeometry(0.5,2,24),new THREE.MeshBasicMaterial({color:0xffff44,side:THREE.DoubleSide,transparent:true,opacity:0.7}));r.position.copy(P.go.position);r.position.y=0.1;r.rotation.x=-Math.PI/2;scene.add(r);setTimeout(()=>scene.remove(r),800);updateHUD();autoSave()}
-
-// === INVENTORY ===
-function updInv(){
-  if(!invGrid)return;
-  invGrid.innerHTML='';
-  for(var i=0;i<28;i++){
-    var s=document.createElement('div');
-    s.className='inv-slot';
-    var it=inv[i];
-    if(it){
-      s.style.borderColor='#'+(itemColor(it)||0x999999).toString(16).padStart(6,'0');
-      s.style.color=s.style.borderColor;
-      s.style.background='rgba(0,0,0,0.3)';
-      s.textContent=it.icon+'\n+'+((it).upg||0);
-      s.onclick=(function(idx){return function(e){e.stopPropagation();eqItem(idx);}})(i);
-    }
-    invGrid.appendChild(s);
-  }
-  // Equip slots
-  var eqpSlots=document.querySelectorAll('.eqp-slot');
-  var eqpKeys=['weapon','armor','helmet','gloves','boots','acc'];
-  for(var j=0;j<eqpSlots.length;j++){
-    var el=eqpSlots[j], key=eqpKeys[j];
-    if(equip[key]){
-      var eit=equip[key];
-      el.textContent=eit.icon+'\n+'+((eit).upg||0);
-      el.style.color='#'+(itemColor(eit)||0x999999).toString(16).padStart(6,'0');
-      el.style.borderColor=el.style.color;
-    }else{
-      el.textContent=['Wpn','Arm','Hel','Glv','Bts','Acc'][j];
-      el.style.color='#aaa';el.style.borderColor='#555';
-    }
-    el.onclick=(function(k){return function(){
-      if(equip[k]){var u=equip[k];equip[k]=null;var idx=inv.indexOf(null);if(idx>=0)inv[idx]=u;addLog('Unequipped '+u.n);recalc();updInv();}
-    }})(key);
-  }
-}
-function addInv(it){
-  if(it.t==='hp_potion'){hpPotions++;updateHUD();return true}
-  if(it.t==='mp_potion'){mpPotions++;updateHUD();return true}
-  if(it.t==='scroll'){for(let i=0;i<28;i++)if(inv[i]&&inv[i].id===it.id){inv[i].qty=(inv[i].qty||1)+1;return true}}
-  const idx=inv.indexOf(null);if(idx>=0){inv[idx]={...it,qty:1,upg:0};updInv();return true}return false
-}
-function eqItem(i){const it=inv[i];if(!it||!['weapon','armor','helmet','gloves','boots','acc'].includes(it.t))return;
-  if(it.cls!=='all'&&it.cls!==window.selectedClass){addLog('Wrong class! Needs '+it.cls);return}
-  if(it.reqStat&&P[it.reqStat]<it.reqVal){addLog('Need '+it.reqVal+' '+it.reqStat.toUpperCase()+' (have '+P[it.reqStat]+')');return}
-  const old=equip[it.t];equip[it.t]={...it};inv[i]=old;recalc();updInv();addLog('Equipped '+it.n);autoSave()}
-function recalc(){
-  // Base from class + level scaling
-  const sc=PCLS.statScale;
-  const statMult=sc==='str'?P.str:sc==='dex'?P.dex:P.int;
-  P.atk=PCLS.atk + statMult*2 + (P.lv-1)*1.5;
-  P.mhp=PCLS.mhp + P.hpStat*12 + (P.lv-1)*18;
-  P.mmana=PCLS.mmana + P.int*4 + (P.lv-1)*8;
-  P.def=PCLS.def + (P.lv-1)*1;
-  P.spd=PCLS.spd + P.dex*0.1;
-  // Equipment bonuses
-  for(const[_,it]of Object.entries(equip)){
-    if(!it)continue;const um=Math.pow(1.1,it.upg||0);
-    P.atk+=getScaledStat(it,'atk')*um;P.def+=getScaledStat(it,'def')*um;
-    P.mhp+=getScaledStat(it,'hpB')*um;P.mmana+=(it.mana||0)*um;
-    P.spd+=getScaledStat(it,'spdB')*um;
-  }
-  P.hp=Math.min(P.hp,P.mhp);P.mana=Math.min(P.mana,P.mmana);
-}
-function tryUpgrade(i){
-  const it=inv[i];if(!it||!['weapon','armor','helmet','gloves','boots','acc'].includes(it.t))return;
-  const si=inv.findIndex(s=>s&&s.t==='scroll');if(si<0){addLog('Need Blessed Scroll!');return}
-  const rates=[1,0.95,0.85,0.7,0.55,0.35,0.2,0.08];const lv=it.upg||0;const rate=rates[Math.min(lv,rates.length-1)];
-  inv[si]=null;
-  if(Math.random()<rate){it.upg=(it.upg||0)+1;addLog(it.n+' -> +'+it.upg+'!')}
-  else if(lv>=4&&Math.random()<0.5){inv[i]=null;addLog(it.n+' DESTROYED!')}
-  else{it.upg=Math.max(0,(it.upg||0)-1);addLog(it.n+' downgraded...')}
-  recalc();autoSave()
-}
-
-// === CONTROLS ===
-let moveInput=new THREE.Vector2();const keys={};
-window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='i')invPopup.style.display=invPopup.style.display==='block'?'none':'block';if(e.key==='1')castSkill(0);if(e.key==='2')castSkill(1);if(e.key==='3')castSkill(2)});
-window.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
-
-// Joystick
-(function(){
-  const zone=$('move-zone'),stick=$('move-stick'),thumb=stick.querySelector('.thumb');let id=null,bx=0,by=0;
-  zone.addEventListener('touchstart',e=>{if(id!==null)return;const t=e.changedTouches[0];id=t.identifier;bx=t.clientX;by=t.clientY;stick.style.left=t.clientX+'px';stick.style.top=t.clientY+'px';stick.style.display='block'},{passive:false});
-  zone.addEventListener('touchmove',e=>{for(const t of e.changedTouches){if(t.identifier!==id)continue;const dx=t.clientX-bx,dy=t.clientY-by;const dist=Math.min(55,Math.sqrt(dx*dx+dy*dy));const ang=Math.atan2(dy,dx);thumb.style.transform=`translate(-50%,-50%) translate(${Math.cos(ang)*dist}px,${Math.sin(ang)*dist}px)`;moveInput.set(dx/55,-dy/55)}},{passive:false});
-  zone.addEventListener('touchend',e=>{for(const t of e.changedTouches){if(t.identifier!==id)continue;id=null;stick.style.display='none';thumb.style.transform='translate(-50%,-50%)';moveInput.set(0,0)}});
-  zone.addEventListener('touchcancel',()=>{id=null;stick.style.display='none';thumb.style.transform='translate(-50%,-50%)';moveInput.set(0,0)});
-})();
-
-skEls.forEach((el,i)=>{el.addEventListener('click',()=>castSkill(i));el.addEventListener('touchend',e=>{e.preventDefault();castSkill(i)})});
-$('attack-btn').addEventListener('click',basicAtk);$('attack-btn').addEventListener('touchend',e=>{e.preventDefault();basicAtk()});
-$('inv-close').addEventListener('click',()=>invPopup.style.display='none');
-$('save-btn').addEventListener('click',saveGame);
-$('save-btn').addEventListener('touchend',e=>{e.preventDefault();saveGame()});
-// Character tab
-function updateCharTab(){
-  $('cs-lv').textContent=P.lv;$('cs-exp').textContent=P.exp+'/'+P.reqExp;
-  $('cs-atk').textContent=Math.floor(P.atk);$('cs-def').textContent=Math.floor(P.def);
-  $('cs-hp').textContent=Math.floor(P.mhp);$('cs-mp').textContent=Math.floor(P.mmana);
-  $('cs-spd').textContent=P.spd.toFixed(1);$('cs-pts').textContent=P.statPts;
-  $('cs-str').textContent=P.str;$('cs-dex').textContent=P.dex;
-  $('cs-int').textContent=P.int;$('cs-hs').textContent=P.hpStat;
-}
-$('menu-char').addEventListener('click',()=>{$('char-popup').style.display='block';updateCharTab()});
-$('menu-char').addEventListener('touchend',e=>{e.preventDefault();$('char-popup').style.display='block';updateCharTab()});
-$('menu-inv').addEventListener('click',()=>{invPopup.style.display='block';updInv()});
-$('menu-inv').addEventListener('touchend',e=>{e.preventDefault();invPopup.style.display='block';updInv()});
-$('menu-skills').addEventListener('click',()=>{addLog('Skills: '+P.skills.map(s=>s.icon+s.name).join(', '))});
-$('menu-skills').addEventListener('touchend',e=>{e.preventDefault();addLog('Skills: '+P.skills.map(s=>s.icon+s.name).join(', '))});
-$('char-close').addEventListener('click',()=>{$('char-popup').style.display='none'});
-$('char-close').addEventListener('touchend',e=>{e.preventDefault();$('char-popup').style.display='none'});
-// Stat allocation
-document.querySelectorAll('.stat-btn').forEach(b=>{
-  b.addEventListener('click',()=>{if(P.statPts<=0){addLog('No stat points!');return}
-    const s=b.dataset.stat;P[s]++;P.statPts--;recalc();updateCharTab();updateHUD();autoSave();addLog('+1 '+s.toUpperCase())});
-  b.addEventListener('touchend',e=>{e.preventDefault();if(P.statPts<=0)return;const s=b.dataset.stat;P[s]++;P.statPts--;recalc();updateCharTab();updateHUD();autoSave()});
-});
-// Potion buttons
-$('hp-potion').addEventListener('click',()=>{if(hpPotions>0){hpPotions--;P.hp=Math.min(P.mhp,P.hp+40);addLog('Used HP Potion! +40');updateHUD()}else addLog('No HP potions!')});
-$('hp-potion').addEventListener('touchend',e=>{e.preventDefault();if(hpPotions>0){hpPotions--;P.hp=Math.min(P.mhp,P.hp+40);addLog('Used HP Potion!');updateHUD()}else addLog('No HP potions!')});
-$('mp-potion').addEventListener('click',()=>{if(mpPotions>0){mpPotions--;P.mana=Math.min(P.mmana,P.mana+40);addLog('Used Mana Potion!');updateHUD()}else addLog('No mana potions!')});
-$('mp-potion').addEventListener('touchend',e=>{e.preventDefault();if(mpPotions>0){mpPotions--;P.mana=Math.min(P.mmana,P.mana+40);addLog('Used Mana Potion!');updateHUD()}else addLog('No mana potions!')});
-
-
-
-// Click targeting
-const raycaster=new THREE.Raycaster(),mouse=new THREE.Vector2();
-window.addEventListener('click',e=>{
-  if(charCreate.style.display!=='none')return;
-  if(e.target.closest('#skill-panel')||e.target.closest('#move-zone')||e.target.closest('#inv-popup'))return;
-  mouse.set((e.clientX/window.innerWidth)*2-1,-(e.clientY/window.innerHeight)*2+1);raycaster.setFromCamera(mouse,camera);
-  // Check NPCs first (highest priority)
-  const nh=raycaster.intersectObjects(mapObs.npcs,true);
-  if(nh.length>0){const hg=nh[0].object;for(const n of mapObs.npcs){let p=hg;while(p){if(p===n){handleNPC(n.userData.nd);return}p=p.parent}}}
-  // Check portals
-  const ph=raycaster.intersectObjects(mapObs.portals,true);
-  if(ph.length>0){const hg=ph[0].object;for(const p of mapObs.portals){let pp=hg;while(pp){if(pp===p){teleport(p.userData.pd.tgt);return}pp=pp.parent}}}
-  // Check mobs via raycaster
-  const mh=raycaster.intersectObjects(mobs.map(m=>m.go),true);
-  if(mh.length>0){const hg=mh[0].object;for(const m of mobs){let p=hg;while(p){if(p===m.go){if(targetMob&&targetMob.selRing){scene.remove(targetMob.selRing);targetMob.selRing=null}targetMob=m;targetUI.style.display='block';return}p=p.parent}}}
-  // Fallback: screen-space tap on mobs (for mobile precision)
-  let bestMob=null,bestDist=60;
-  for(const m of mobs){if(!m.alive)continue;const wp=m.go.position.clone();wp.y+=1;wp.project(camera);const sx=(wp.x*0.5+0.5)*window.innerWidth,sy=(-wp.y*0.5+0.5)*window.innerHeight;const d=Math.hypot(sx-e.clientX,sy-e.clientY);if(d<bestDist){bestDist=d;bestMob=m}}
-  if(bestMob){if(targetMob&&targetMob.selRing){scene.remove(targetMob.selRing);targetMob.selRing=null}targetMob=bestMob;targetUI.style.display='block';return}
-  targetMob=null;targetUI.style.display='none';
-  // Clean up selection ring
-  mobs.forEach(m=>{if(m.selRing){scene.remove(m.selRing);m.selRing=null}});
-});
-function handleNPC(d){
-  const npcWin=$('npc-window'), title=$('npc-title'), desc=$('npc-desc'), actions=$('npc-actions');
-  title.textContent=d.n; desc.textContent=d.d; actions.innerHTML='';
-  const addBtn=(txt,fn)=>{const b=document.createElement('button');b.textContent=txt;b.addEventListener('click',()=>{fn();npcWin.style.display='none'});b.addEventListener('touchend',e=>{e.preventDefault();fn();npcWin.style.display='none'});actions.appendChild(b)};
-  if(d.t==='upgrade'){
-    addBtn('⚔️ Upgrade Weapon ('+gold+'g)',()=>{const idx=inv.findIndex(s=>s&&s.t==='weapon');if(idx>=0)tryUpgrade(idx);else addLog('No weapon in inventory!')});
-    addBtn('🛡️ Upgrade Armor ('+gold+'g)',()=>{const idx=inv.findIndex(s=>s&&s.t==='armor');if(idx>=0)tryUpgrade(idx);else addLog('No armor in inventory!')});
-  }else if(d.t==='shop'){
-    // Class-appropriate weapons + random armor
-    const clsItems=ITEMS.filter(i=>i.t==='weapon'&&(i.cls===window.selectedClass||i.cls==='all'));
-    const armorItems=ITEMS.filter(i=>['armor','helmet','gloves','boots','acc'].includes(i.t)&&i.cls==='all');
-    const tierKeys=Object.keys(TIERS);const pickTier=()=>Math.random()<0.6?'c':Math.random()<0.8?'r':Math.random()<0.95?'e':'l';
-    addBtn('⚔️ Buy Weapon ('+clsItems[0].cost+'g)',()=>{const it=clsItems.find(i=>i.tier===pickTier())||clsItems[0];const tc=TIERS[it.tier];const cost=Math.floor(it.cost*tc.costMul);if(gold>=cost){gold-=cost;addInv({...it,qty:1,upg:0});addLog('Bought '+tc.n+' '+it.n)}else addLog('Need '+cost+' gold!')});
-    addBtn('🛡️ Buy Armor (70g+)',()=>{const it=armorItems[Math.floor(Math.random()*armorItems.length)];const tc=TIERS[it.tier];const cost=Math.floor(it.cost*tc.costMul);if(gold>=cost){gold-=cost;addInv({...it,qty:1,upg:0});addLog('Bought '+tc.n+' '+it.n)}else addLog('Need '+cost+' gold!')});
-    addBtn('📜 Buy Scroll (200g)',()=>{if(gold>=200){gold-=200;addInv({...ITEMS[28],qty:1,upg:0});addLog('Bought Blessed Scroll')}else addLog('Need 200 gold!')});
-    addBtn('🧪 Buy HP Potion (30g)',()=>{if(gold>=30){gold-=30;addInv({...ITEMS[29],qty:1,upg:0});addLog('Bought HP Potion')}else addLog('Need 30 gold!')});
-    addBtn('💧 Buy MP Potion (25g)',()=>{if(gold>=25){gold-=25;addInv({...ITEMS[30],qty:1,upg:0});addLog('Bought MP Potion')}else addLog('Need 25 gold!')});
-  }else if(d.t==='heal'){
-    addBtn('💚 Full Heal (50g)',()=>{if(gold>=50){gold-=50;P.hp=P.mhp;P.mana=P.mmana;updateHUD();addLog('Fully healed!')}else addLog('Need 50 gold!')});
-    addBtn('🧪 Buy HP Potion (30g)',()=>{if(gold>=30){gold-=30;addInv({...ITEMS[29],qty:1,upg:0});addLog('Bought HP Potion')}else addLog('Need 30 gold!')});
-    addBtn('💧 Buy MP Potion (25g)',()=>{if(gold>=25){gold-=25;addInv({...ITEMS[30],qty:1,upg:0});addLog('Bought MP Potion')}else addLog('Need 25 gold!')});
-  }else if(d.t==='bank'){
-    addBtn('💰 Deposit 50g',()=>{if(gold>=50){gold-=50;bankGold+=50;addLog('Deposited 50g. Bank: '+bankGold+'g')}else addLog('Need 50 gold!')});
-    addBtn('💰 Deposit All ('+gold+'g)',()=>{if(gold>0){bankGold+=gold;addLog('Deposited '+gold+'g. Bank: '+bankGold+'g');gold=0}else addLog('No gold!')});
-    addBtn('📤 Withdraw 50g',()=>{if(bankGold>=50){bankGold-=50;gold+=50;addLog('Withdrew 50g')}else addLog('Bank empty!')});
-    addBtn('📤 Withdraw All ('+bankGold+'g)',()=>{if(bankGold>0){gold+=bankGold;addLog('Withdrew '+bankGold+'g');bankGold=0}else addLog('Bank empty!')});
-  }
-  npcWin.style.display='block';
-}
-$('npc-close').addEventListener('click',()=>{$('npc-window').style.display='none'});
-$('npc-close').addEventListener('touchend',e=>{e.preventDefault();$('npc-window').style.display='none'});
-function teleport(k){buildMap(k);P.go.position.set(0,0.05,k==='town'?15:-15);autoSave()}
-
-// === COMBAT ===
-function basicAtk(){if(!targetMob||!targetMob.go||!targetMob.alive){targetMob=null;targetUI.style.display='none';return}if(!P.go||P.go.position.distanceTo(targetMob.go.position)>3){addLog('Too far! Get closer.');return}dmgMob(targetMob,P.atk+(PCLS===CLASSES.rogue&&Math.random()<0.3?P.atk*0.5:0));if(!targetMob.alive){targetMob=null;targetUI.style.display='none'}}
-function castSkill(i){
-  if(i<0||i>=P.skills.length)return;const s=P.skills[i];if(P.cds[i]>0||P.mana<s.mana)return;P.cds[i]=s.cd;P.mana-=s.mana;updateHUD();
-  const pos=P.go.position.clone(),dir=getAim();
-  if(s.type==='projectile'){const pg=new THREE.Group();pg.add(new THREE.Mesh(new THREE.SphereGeometry(0.2,8,6),bmat(s.clr)));pg.position.copy(pos).add(new THREE.Vector3(0,1.2,0));scene.add(pg);projectiles.push({go:pg,dir:dir.clone(),dmg:s.dmg+(s.dmg>0?P.atk*0.3:0),spd:14,sp:gameTime})}
-  else if(s.type==='aoe'){const tp=pos.clone().add(dir.clone().multiplyScalar(4));tp.y=0.1;const r=new THREE.Mesh(new THREE.RingGeometry(0.3,s.range,24),new THREE.MeshBasicMaterial({color:s.clr,side:THREE.DoubleSide,transparent:true,opacity:0.6}));r.rotation.x=-Math.PI/2;r.position.copy(tp);scene.add(r);setTimeout(()=>scene.remove(r),800);mobs.forEach(m=>{if(!m.alive)return;if(new THREE.Vector2(m.go.position.x-tp.x,m.go.position.z-tp.z).length()<=s.range){if(s.dmg>0)dmgMob(m,s.dmg+P.atk*0.4);else{P.hp=Math.min(P.mhp,P.hp-s.dmg);addLog('Healed!')}}})}
-  else if(s.type==='dash'){const end=pos.clone().add(dir.clone().multiplyScalar(s.range));end.y=0.05;end.x=Math.max(-27,Math.min(27,end.x));end.z=Math.max(-27,Math.min(27,end.z));P.go.position.copy(end);mobs.forEach(m=>{if(!m.alive)return;if(plDist(m.go.position,pos,end)<2)dmgMob(m,s.dmg>0?s.dmg:s.dmg)});if(s.dmg<0){P.hp=Math.min(P.mhp,P.hp-s.dmg);addLog('Healed!')}}
-  else if(s.type==='melee'){mobs.forEach(m=>{if(!m.alive)return;if(P.go.position.distanceTo(m.go.position)<=s.range)dmgMob(m,s.dmg+P.atk*0.5)})}
-  updateHUD()
-}
-function getAim(){if(targetMob&&targetMob.alive){const d=targetMob.go.position.clone().sub(P.go.position);d.y=0;if(d.length()>0.1)return d.normalize()}return new THREE.Vector3(0,0,1).applyQuaternion(P.go.quaternion)}
-function plDist(p,a,b){const ab=b.clone().sub(a),ap=p.clone().sub(a);const t=Math.max(0,Math.min(1,ap.dot(ab)/ab.dot(ab)));return ap.distanceTo(ab.multiplyScalar(t))}
-
-// === GAME START ===
-function startGame(){
-  if(window._loadGame){window._loadGame=false;loadSavedGame();return}
-  if(!window.selectedClass)return;
-  PCLS=CLASSES[window.selectedClass];
-  newGameInit();
-}
-window.startGame=startGame;
-
-function newGameInit(){
-  P.str=PCLS.str;P.dex=PCLS.dex;P.int=PCLS.int;P.hpStat=PCLS.hpStat;P.statPts=0;
-  P.skills=PCLS.skills.map(s=>({...s}));P.cds=P.skills.map(()=>0);P.lv=1;P.exp=0;P.reqExp=100;
-  recalc();P.hp=P.mhp;P.mana=P.mmana;
-  gold=100;bankGold=0;hpPotions=0;mpPotions=0;
-  for(let i=0;i<28;i++)inv[i]=null;
-  for(const k of Object.keys(equip))equip[k]=null;
-  doStart();
-}
-function loadSavedGame(){
-  try{
-    const raw=localStorage.getItem('arpg_save');
-    if(!raw){addLog('No save found.');newGameInit();return}
-    const s=JSON.parse(raw);
-    if(!s.cls||!CLASSES[s.cls]){addLog('Save corrupted.');newGameInit();return}
-    window.selectedClass=s.cls;PCLS=CLASSES[s.cls];
-    P.hp=s.hp||PCLS.hp;P.mhp=s.mhp||PCLS.mhp;P.mana=s.mana||PCLS.mana;P.mmana=s.mmana||PCLS.mmana;
-    P.atk=s.atk||PCLS.atk;P.def=s.def||PCLS.def;P.spd=s.spd||PCLS.spd;
-    P.str=s.str||PCLS.str;P.dex=s.dex||PCLS.dex;P.int=s.int||PCLS.int;P.hpStat=s.hpStat||PCLS.hpStat;P.statPts=s.statPts||0;
-    P.lv=s.lv||1;P.exp=s.exp||0;P.reqExp=s.reqExp||100;
-    P.skills=PCLS.skills.map((sk,i)=>({...sk}));
-    P.cds=s.skillCds||P.skills.map(()=>0);
-    gold=s.gold||100;bankGold=s.bankGold||0;hpPotions=s.hpPot||0;mpPotions=s.mpPot||0;
-    for(let i=0;i<28;i++)inv[i]=null;
-    if(s.inv)for(let i=0;i<Math.min(s.inv.length,28);i++)inv[i]=s.inv[i]||null;
-    for(const k of Object.keys(equip))equip[k]=(s.eqp&&s.eqp[k])?{...s.eqp[k]}:null;
-    recalc();doStart();
-    if(s.map&&MAPS[s.map]){buildMap(s.map);P.go.position.set(0,0.05,s.map==='town'?15:-15)}
-    addLog('Game loaded! 💾');
-  }catch(e){console.error(e);addLog('Save error. Starting fresh.');newGameInit()}
-}
-function saveGame(){
-  const s={cls:window.selectedClass,hp:P.hp,mhp:P.mhp,mana:P.mana,mmana:P.mmana,atk:P.atk,def:P.def,spd:P.spd,lv:P.lv,exp:P.exp,reqExp:P.reqExp,skillCds:P.cds,str:P.str,dex:P.dex,int:P.int,hpStat:P.hpStat,statPts:P.statPts,gold,bankGold,hpPot:hpPotions,mpPot:mpPotions,inv:inv.map(x=>x?{...x}:null),eqp:{},map:P.map};
-  for(const k of Object.keys(equip))s.eqp[k]=equip[k]?{...equip[k]}:null;
-  localStorage.setItem('arpg_save',JSON.stringify(s));
-  addLog('💾 Game saved!');
-}
-function autoSave(){try{saveGame()}catch(e){}}
-function doStart(){
-  charCreate.style.display='none';gameUI.style.display='block';
-  skEls.forEach((el,i)=>{el.innerHTML=P.skills[i].icon+'<div class="cd-overlay" style="display:none"></div>'});
-  P.go=mkPlayer(PCLS);P.go.position.set(0,0.05,15);scene.add(P.go);
-  buildMap('town');updateHUD();
-}
-
-function playerDied(){
-  P.hp=1;P.mana=0;
-  const lost=Math.floor(P.exp*0.3);P.exp=Math.max(0,P.exp-lost);
-  $('death-exp').textContent='Lost '+lost+' EXP. Gold: '+gold+'g';
-  $('death-popup').style.display='block';
-  // Pause mobs
-  mobs.forEach(m=>{if(m.alive)m.state='patrol'});
-}
-$('death-respawn').addEventListener('click',()=>{
-  $('death-popup').style.display='none';
-  P.hp=P.mhp;P.mana=P.mmana;
-  teleport('town');updateHUD();autoSave();
-});
-$('death-respawn').addEventListener('touchend',e=>{e.preventDefault();
-  $('death-popup').style.display='none';P.hp=P.mhp;P.mana=P.mmana;teleport('town');updateHUD();
-});
-
-// === GAME LOOP ===
-const clock=new THREE.Clock();
-function update(dt){
-  if(!P.go)return;gameTime+=dt;
-  let mx=moveInput.x,my=moveInput.y;if(keys['w']||keys['arrowup'])my+=1;if(keys['s']||keys['arrowdown'])my-=1;if(keys['a']||keys['arrowleft'])mx-=1;if(keys['d']||keys['arrowright'])mx+=1;const mag=Math.sqrt(mx*mx+my*my);if(mag>1){mx/=mag;my/=mag}
-  if(mag>0.05){const f=new THREE.Vector3(1,0,1).normalize(),r=new THREE.Vector3(1,0,-1).normalize();const mv=f.clone().multiplyScalar(-my).add(r.clone().multiplyScalar(mx));P.go.position.x+=mv.x*P.spd*dt;P.go.position.z+=mv.z*P.spd*dt;P.go.position.x=Math.max(-28,Math.min(28,P.go.position.x));P.go.position.z=Math.max(-28,Math.min(28,P.go.position.z));if(mv.length()>0.01)P.go.rotation.y=Math.atan2(mv.x,mv.z)}
-  camera.position.lerp(P.go.position.clone().add(new THREE.Vector3(12,18,12)),4*dt);camera.lookAt(P.go.position);
-  P.cds.forEach((cd,i)=>{if(cd>0){P.cds[i]-=dt;const ov=skEls[i].querySelector('.cd-overlay');if(P.cds[i]>0){ov.style.display='flex';ov.textContent=P.cds[i].toFixed(1)}else ov.style.display='none'}});
-  mobs.forEach(m=>{if(!m.alive||!P.go)return;const dist=m.go.position.distanceTo(P.go.position);
-    if(m.state==='patrol'){m.pt-=dt;if(m.pt<=0){const td=m.go.position.distanceTo(m.ptgt);if(td>0.5){const d=m.ptgt.clone().sub(m.go.position).normalize();m.go.position.x+=d.x*m.def.spd*0.3*dt;m.go.position.z+=d.z*m.def.spd*0.3*dt;if(d.length()>0.01)m.go.rotation.y=Math.atan2(d.x,d.z)}else{m.pt=1+Math.random()*3;m.ptgt.set(m.spawn.x+(Math.random()-0.5)*8,0,m.spawn.z+(Math.random()-0.5)*8)}}if(dist<8)m.state='chase'}
-    else if(m.state==='chase'){if(dist>14){m.state='patrol';m.pt=2;return}const d=P.go.position.clone().sub(m.go.position).normalize();m.go.position.x+=d.x*m.def.spd*dt;m.go.position.z+=d.z*m.def.spd*dt;if(d.length()>0.01)m.go.rotation.y=Math.atan2(d.x,d.z);if(dist<2.5){m.state='attack';m.at=0}}
-    else if(m.state==='attack'){if(dist>3.5){m.state='chase';return}if(dist>14){m.state='patrol';m.pt=2;return}const d=P.go.position.clone().sub(m.go.position).normalize();if(d.length()>0.01)m.go.rotation.y=Math.atan2(d.x,d.z);m.at-=dt;if(m.at<=0){const dmg=Math.max(1,m.def.atk-P.def*0.3);P.hp-=dmg;dmgNum(P.go.position.clone().add(new THREE.Vector3(0,2,0)),dmg);m.at=1.5;updateHUD();if(P.hp<=0)playerDied()}}
-    if(m.go.userData.bar){m.go.userData.bar.lookAt(camera.position)}
-    if(m.go.userData.barTxt){const wp=m.go.position.clone();wp.y+=2.35;wp.project(camera);m.go.userData.barTxt.style.left=((wp.x*0.5+0.5)*window.innerWidth)+'px';m.go.userData.barTxt.style.top=((-wp.y*0.5+0.5)*window.innerHeight)+'px';m.go.userData.barTxt.style.display=wp.z>1?'none':'block'}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(function() {
+    console.log('SW registered');
+  }).catch(function(e) {
+    console.log('SW failed:', e);
   });
-  if(mapData&&mapData.mobs&&mobs.filter(m=>m.alive).length<MAX_MOBS&&Math.random()<0.25*dt)spawnMob();
-  for(let i=projectiles.length-1;i>=0;i--){const p=projectiles[i];p.go.position.add(p.dir.clone().multiplyScalar(p.spd*dt));let hit=false;mobs.forEach(m=>{if(!m.alive||hit)return;if(p.go.position.distanceTo(m.go.position)<1.2){dmgMob(m,p.dmg);hit=true}});if(hit||gameTime-p.sp>3){scene.remove(p.go);projectiles.splice(i,1)}}
-  if(P.go)for(let i=worldLoot.length-1;i>=0;i--){const l=worldLoot[i];l.go.rotation.y+=dt*2;l.go.position.y=0.5+Math.sin(gameTime*3)*0.15;if(P.go.position.distanceTo(l.go.position)<1.5){if(addInv(l.it)){addLog('Picked up '+l.it.n);scene.remove(l.go);worldLoot.splice(i,1)}}}
-  mapObs.portals.forEach(p=>{/* static */});P.mana=Math.min(P.mmana,P.mana+1.5*dt);
-  if(targetMob&&targetMob.alive){const wp=targetMob.go.position.clone();wp.y+=2.5;wp.project(camera);targetUI.style.left=((wp.x*0.5+0.5)*window.innerWidth)+'px';targetUI.style.top=((-wp.y*0.5+0.5)*window.innerHeight)+'px';
-    // Selection circle
-    if(!targetMob.selRing){targetMob.selRing=new THREE.Mesh(new THREE.RingGeometry(0.6,0.75,24),new THREE.MeshBasicMaterial({color:0xff4444,side:THREE.DoubleSide,transparent:true,opacity:0.7}));targetMob.selRing.rotation.x=-Math.PI/2;scene.add(targetMob.selRing)}
-    targetMob.selRing.position.copy(targetMob.go.position);targetMob.selRing.position.y=0.08;
-  }else{
-    if(targetMob&&targetMob.selRing){scene.remove(targetMob.selRing);targetMob.selRing=null}
-  }
-  // NPC name labels
-  mapObs.npcs.forEach(n=>{if(n.userData.label&&n.userData.nd){const wp=new THREE.Vector3(n.userData.nd.p[0],n.userData.nd.p[1]+2.5,n.userData.nd.p[2]);wp.project(camera);n.userData.label.style.left=((wp.x*0.5+0.5)*window.innerWidth)+'px';n.userData.label.style.top=((-wp.y*0.5+0.5)*window.innerHeight)+'px';n.userData.label.style.display=wp.z>1?'none':'block'}})
-  updateHUD()
 }
-function animate(){requestAnimationFrame(animate);update(Math.min(clock.getDelta(),0.1));renderer.render(scene,camera)}
-window.addEventListener('resize',()=>{renderer.setSize(window.innerWidth,window.innerHeight);camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix()});
-animate();
 </script>
 </body>
 </html>

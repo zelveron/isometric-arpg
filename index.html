@@ -314,6 +314,7 @@ function killMob(m){m.alive=false;P.exp+=m.def.exp;while(P.exp>=P.reqExp)lvUp();
     const pool=[...clsWeapons,...armorPool];
     const it=pool.length>0?pool[Math.floor(Math.random()*pool.length)]:ITEMS[29];
     spawnLoot(it,m.go.position);
+  }
   gold+=Math.floor(Math.random()*15)+5;
   for(let i=0;i<8;i++){const p=new THREE.Mesh(new THREE.SphereGeometry(0.08),bmat(m.def.c));p.position.copy(m.go.position);p.userData={v:new THREE.Vector3((Math.random()-0.5)*3,Math.random()*4,(Math.random()-0.5)*3)};scene.add(p);setTimeout(()=>scene.remove(p),600)}
   setTimeout(()=>{if(m.go.userData.barTxt)m.go.userData.barTxt.remove();if(m.selRing)scene.remove(m.selRing);scene.remove(m.go);mobs=mobs.filter(x=>x!==m)},400);if(targetMob===m){targetMob=null;targetUI.style.display='none'}updateHUD()}
@@ -325,28 +326,50 @@ function lvUp(){P.exp-=P.reqExp;P.lv++;P.reqExp=Math.floor(100*Math.pow(1.5,P.lv
 
 // === INVENTORY ===
 function updInv(){
+  if(!invGrid)return;
   invGrid.innerHTML='';
-  for(let i=0;i<28;i++){const s=document.createElement('div');s.className='inv-slot';if(inv[i]){
-    const it=inv[i];const tc='#'+itemColor(it).toString(16).padStart(6,'0');
-    s.style.borderColor=tc;s.style.color=tc;s.style.background='rgba(0,0,0,0.3)';
-    s.title=getItemStats(it)+(it.reqStat?' | Req: '+it.reqVal+' '+it.reqStat.toUpperCase():'')+' | '+itemTierName(it);
-    s.textContent=it.icon+'\n+'+((it).upg||0);
-    s.onclick=(e)=>{e.stopPropagation();eqItem(i)};
-  }invGrid.appendChild(s)}
+  for(var i=0;i<28;i++){
+    var s=document.createElement('div');
+    s.className='inv-slot';
+    var it=inv[i];
+    if(it){
+      s.style.borderColor='#'+(itemColor(it)||0x999999).toString(16).padStart(6,'0');
+      s.style.color=s.style.borderColor;
+      s.style.background='rgba(0,0,0,0.3)';
+      s.textContent=it.icon+'\n+'+((it).upg||0);
+      s.onclick=(function(idx){return function(e){e.stopPropagation();eqItem(idx);}})(i);
+    }
+    invGrid.appendChild(s);
+  }
   // Equip slots
-  const eqpSlots=document.querySelectorAll('.eqp-slot');const eqpKeys=['weapon','armor','helmet','gloves','boots','acc'];
-  eqpSlots.forEach((el,i)=>{if(equip[eqpKeys[i]]){const it=equip[eqpKeys[i]];const tc='#'+itemColor(it).toString(16).padStart(6,'0');el.textContent=it.icon+'\n+'+((it).upg||0);el.style.color=tc;el.style.borderColor=tc;el.title=getItemStats(it)+' | '+itemTierName(it)}else{el.textContent=['⚔️Wpn','🛡️Arm','⛑️Hel','🧤Glv','👢Bts','💍Acc'][i];el.style.color='#aaa';el.style.borderColor='#555';el.title=''}el.onclick=()=>{if(equip[eqpKeys[i]]){const it=equip[eqpKeys[i]];equip[eqpKeys[i]]=null;const idx=inv.indexOf(null);if(idx>=0){inv[idx]=it}addLog('Unequipped '+it.n);updInv();recalc()}}})}
+  var eqpSlots=document.querySelectorAll('.eqp-slot');
+  var eqpKeys=['weapon','armor','helmet','gloves','boots','acc'];
+  for(var j=0;j<eqpSlots.length;j++){
+    var el=eqpSlots[j], key=eqpKeys[j];
+    if(equip[key]){
+      var eit=equip[key];
+      el.textContent=eit.icon+'\n+'+((eit).upg||0);
+      el.style.color='#'+(itemColor(eit)||0x999999).toString(16).padStart(6,'0');
+      el.style.borderColor=el.style.color;
+    }else{
+      el.textContent=['Wpn','Arm','Hel','Glv','Bts','Acc'][j];
+      el.style.color='#aaa';el.style.borderColor='#555';
+    }
+    el.onclick=(function(k){return function(){
+      if(equip[k]){var u=equip[k];equip[k]=null;var idx=inv.indexOf(null);if(idx>=0)inv[idx]=u;addLog('Unequipped '+u.n);recalc();updInv();}
+    }})(key);
+  }
 }
 function addInv(it){
-  if(it.t==='hp_potion'){hpPotions++;updInv();updateHUD();return true}
-  if(it.t==='mp_potion'){mpPotions++;updInv();updateHUD();return true}
-  if(it.t==='scroll'){for(let i=0;i<28;i++)if(inv[i]&&inv[i].id===it.id){inv[i].qty=(inv[i].qty||1)+1;updInv();return true}}
+  if(it.t==='hp_potion'){hpPotions++;updateHUD();return true}
+  if(it.t==='mp_potion'){mpPotions++;updateHUD();return true}
+  if(it.t==='scroll'){for(let i=0;i<28;i++)if(inv[i]&&inv[i].id===it.id){inv[i].qty=(inv[i].qty||1)+1;return true}}
   const idx=inv.indexOf(null);if(idx>=0){inv[idx]={...it,qty:1,upg:0};updInv();return true}return false
 }
 function eqItem(i){const it=inv[i];if(!it||!['weapon','armor','helmet','gloves','boots','acc'].includes(it.t))return;
   if(it.cls!=='all'&&it.cls!==window.selectedClass){addLog('Wrong class! Needs '+it.cls);return}
   if(it.reqStat&&P[it.reqStat]<it.reqVal){addLog('Need '+it.reqVal+' '+it.reqStat.toUpperCase()+' (have '+P[it.reqStat]+')');return}
-  const old=equip[it.t];equip[it.t]={...it};inv[i]=old;updInv();recalc();addLog('Equipped '+it.n);autoSave()}
+  const old=equip[it.t];equip[it.t]={...it};inv[i]=old;recalc();updInv();addLog('Equipped '+it.n);autoSave()}
 function recalc(){
   // Base from class + level scaling
   const sc=PCLS.statScale;
@@ -373,7 +396,7 @@ function tryUpgrade(i){
   if(Math.random()<rate){it.upg=(it.upg||0)+1;addLog(it.n+' -> +'+it.upg+'!')}
   else if(lv>=4&&Math.random()<0.5){inv[i]=null;addLog(it.n+' DESTROYED!')}
   else{it.upg=Math.max(0,(it.upg||0)-1);addLog(it.n+' downgraded...')}
-  updInv();recalc();autoSave()
+  recalc();autoSave()
 }
 
 // === CONTROLS ===
@@ -406,8 +429,8 @@ function updateCharTab(){
 }
 $('menu-char').addEventListener('click',()=>{$('char-popup').style.display='block';updateCharTab()});
 $('menu-char').addEventListener('touchend',e=>{e.preventDefault();$('char-popup').style.display='block';updateCharTab()});
-$('menu-inv').addEventListener('click',()=>{invPopup.style.display='block';try{updInv()}catch(e){}});
-$('menu-inv').addEventListener('touchend',e=>{e.preventDefault();invPopup.style.display='block';try{updInv()}catch(e){}});
+$('menu-inv').addEventListener('click',()=>{invPopup.style.display='block';updInv()});
+$('menu-inv').addEventListener('touchend',e=>{e.preventDefault();invPopup.style.display='block';updInv()});
 $('menu-skills').addEventListener('click',()=>{addLog('Skills: '+P.skills.map(s=>s.icon+s.name).join(', '))});
 $('menu-skills').addEventListener('touchend',e=>{e.preventDefault();addLog('Skills: '+P.skills.map(s=>s.icon+s.name).join(', '))});
 $('char-close').addEventListener('click',()=>{$('char-popup').style.display='none'});
@@ -547,7 +570,7 @@ function doStart(){
   charCreate.style.display='none';gameUI.style.display='block';
   skEls.forEach((el,i)=>{el.innerHTML=P.skills[i].icon+'<div class="cd-overlay" style="display:none"></div>'});
   P.go=mkPlayer(PCLS);P.go.position.set(0,0.05,15);scene.add(P.go);
-  buildMap('town');updateHUD();try{updInv()}catch(e){}
+  buildMap('town');updateHUD();
 }
 
 function playerDied(){

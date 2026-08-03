@@ -80,6 +80,66 @@ function mkMob(def) {
       var h = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), mat(def.c));
       h.position.y = 2.2; return h;
     })());
+  } else if (def.n === 'Lava Golem') {
+    g.add((function() {
+      var b = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.9, 1.1), mat(def.c));
+      b.position.y = 0.95; b.castShadow = true; return b;
+    })());
+    g.add((function() {
+      var h = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.7, 0.6), mat(def.c));
+      h.position.y = 2.3; return h;
+    })());
+    // Glow
+    g.add((function() {
+      var s = new THREE.Mesh(new THREE.SphereGeometry(0.4, 6, 4), mat(0xff4400, true));
+      s.position.y = 0.9; s.scale.set(1.3, 1.3, 1.3); return s;
+    })());
+  } else if (def.n === 'Fire Drake') {
+    g.add((function() {
+      var b = new THREE.Mesh(new THREE.CapsuleGeometry(0.5, 1.2, 6, 6), mat(def.c));
+      b.position.y = 0.9; b.castShadow = true; return b;
+    })());
+    g.add((function() {
+      var h = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.8, 6), mat(def.c));
+      h.position.set(0, 1.4, -0.6); h.rotation.x = -0.3; return h;
+    })());
+    // Wings
+    g.add((function() {
+      var w = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.2), mat(def.c, true));
+      w.position.set(0.7, 1.2, 0); w.rotation.y = 0.4; w.scale.set(0.5, 0.5, 0.5); return w;
+    })());
+    g.add((function() {
+      var w = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 1.2), mat(def.c, true));
+      w.position.set(-0.7, 1.2, 0); w.rotation.y = -0.4; w.scale.set(0.5, 0.5, 0.5); return w;
+    })());
+  } else if (def.n === 'Magma Serpent') {
+    g.add((function() {
+      var c = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.5, 8), mat(def.c));
+      c.position.y = 0.7; c.castShadow = true; return c;
+    })());
+    for (var si = 0; si < 3; si++) {
+      g.add((function(ii) {
+        var s = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 4), mat(def.c));
+        s.position.set(Math.sin(ii*1.2)*0.25, 0.3 + (ii*0.5), Math.cos(ii*1.2)*0.25); return s;
+      })(si));
+    }
+    g.add((function() {
+      var h = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 4), mat(def.c));
+      h.position.y = 1.5; return h;
+    })());
+  } else if (def.n === 'Fire Imp') {
+    g.add((function() {
+      var b = new THREE.Mesh(new THREE.SphereGeometry(0.3, 6, 4), mat(def.c));
+      b.position.y = 0.5; b.castShadow = true; return b;
+    })());
+    g.add((function() {
+      var b2 = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 4), mat(def.c));
+      b2.position.y = 1.0; return b2;
+    })());
+    g.add((function() {
+      var h = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.4, 4), mat(0xffff00));
+      h.position.y = 1.4; return h;
+    })());
   } else {
     // Default mob shape (Goblin-like)
     g.add((function() {
@@ -109,7 +169,7 @@ function mkMob(def) {
   // HP text via CSS overlay
   var txt = document.createElement('div');
   txt.style.cssText = 'position:fixed;color:#fff;font-size:8px;font-weight:bold;text-shadow:0 0 4px #000;pointer-events:none;z-index:11';
-  txt.textContent = def.hp + '/' + def.hp;
+  txt.textContent = def.n + ' ' + def.hp + '/' + def.hp;
   document.body.appendChild(txt);
   g.userData = { bar: fill, barTxt: txt, defName: def.n };
   return g;
@@ -118,6 +178,10 @@ function mkMob(def) {
 // ── Map building ──
 
 function buildMap(k) {
+  // Clean up floating damage numbers from previous map
+  var dn = document.querySelectorAll('div[style*="position:fixed"][style*="color:#ff4444"]');
+  for (var di = 0; di < dn.length; di++) dn[di].remove();
+
   // Clean up current map
   mapObs.trees.forEach(function(t) { scene.remove(t); });
   mapObs.portals.forEach(function(p) { scene.remove(p); });
@@ -134,6 +198,8 @@ function buildMap(k) {
   projectiles.forEach(function(p) { scene.remove(p.go); });
 
   mobs = []; worldLoot = []; projectiles = [];
+  // Reset all animation state on map change
+  _anims = {};
   mapObs = { trees: [], portals: [], npcs: [] };
   targetMob = null; targetUI.style.display = 'none';
 
@@ -159,7 +225,7 @@ function buildMap(k) {
   for (var i = 0; i < 25; i++) {
     var p = [(Math.random() - 0.5) * 55, 0, (Math.random() - 0.5) * 55];
     if (Math.abs(p[0]) < 4 && Math.abs(p[2]) < 4) continue;
-    var t = k === 'town' ? mkTownDeco(p) : mkTree(p, k === 'dungeon');
+    var t = k === 'town' ? mkTownDeco(p) : (k === 'volcano' ? mkVolcanoDeco(p) : mkTree(p, k === 'dungeon'));
     scene.add(t);
     mapObs.trees.push(t);
   }
@@ -170,7 +236,13 @@ function buildMap(k) {
   if (mp.portals) mp.portals.forEach(function(p) {
     var o = mkPortal(p); scene.add(o); mapObs.portals.push(o);
   });
-  if (mp.mobs) for (var j = 0; j < MAX_MOBS; j++) spawnMob();
+  if (mp.slots) {
+    for (var s = 0; s < mp.slots.length; s++) {
+      var count = mp.slots[s].count || 1;
+      for (var c = 0; c < count; c++) spawnMob();
+    }
+  }
+  bossAlive = false; bossTimer = 0;
 }
 
 function mkTownDeco(p) {
@@ -196,6 +268,29 @@ function mkTree(p, dk) {
     var l = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2, 6), mat(dk ? 0x224422 : 0x337733));
     l.position.set(p[0], 2.5, p[2]); return l;
   })());
+  return g;
+}
+
+function mkVolcanoDeco(p) {
+  var g = new THREE.Group();
+  // Rock / lava boulder
+  var typ = Math.random();
+  if (typ < 0.5) {
+    g.add((function() {
+      var r = new THREE.Mesh(new THREE.SphereGeometry(0.5 + Math.random() * 0.6, 5, 4), mat(0x332222));
+      r.position.set(p[0], 0.4, p[2]); r.scale.y = 0.5 + Math.random() * 0.4; r.castShadow = true; return r;
+    })());
+    g.add((function() {
+      var l = new THREE.Mesh(new THREE.SphereGeometry(0.15, 4, 3), mat(0xff4400, true));
+      l.position.set(p[0], 0.6, p[2]); return l;
+    })());
+  } else {
+    // Dark spire
+    g.add((function() {
+      var c = new THREE.Mesh(new THREE.ConeGeometry(0.2, 1.5 + Math.random() * 1.5, 6), mat(0x221111));
+      c.position.set(p[0], 0.7, p[2]); c.castShadow = true; return c;
+    })());
+  }
   return g;
 }
 
@@ -251,28 +346,90 @@ function mkPortal(d) {
   return g;
 }
 
-// ── Spawning ──
-
+// ── Slotted spawning (each slot spawns count mobs of the same pack) ──
 function spawnMob() {
-  if (!mapData || !mapData.mobs) return;
-  var def = mapData.mobs[Math.floor(Math.random() * mapData.mobs.length)];
+  if (!mapData || !mapData.slots) return;
+  var slots = mapData.slots;
+
+  // Find a slot that needs more mobs
+  var candidates = [];
+  for (var i = 0; i < slots.length; i++) {
+    var count = 0;
+    for (var j = 0; j < mobs.length; j++) {
+      if (mobs[j].alive && mobs[j]._slotIdx === i) count++;
+    }
+    var needed = (slots[i].count || 1) - count;
+    if (needed > 0) candidates.push({ idx: i, needed: needed });
+  }
+  if (candidates.length === 0) return;
+
+  var pick = candidates[Math.floor(Math.random() * candidates.length)];
+  var slot = slots[pick.idx];
+  var mobName = slot.mobs[Math.floor(Math.random() * slot.mobs.length)];
+
+  var def = null;
+  for (var k = 0; k < mapData.mobs.length; k++) {
+    if (mapData.mobs[k].n === mobName) { def = mapData.mobs[k]; break; }
+  }
+  if (!def) return;
+
   var go = mkMob(def);
-  var a = Math.random() * Math.PI * 2;
-  var d = 8 + Math.random() * 18;
-  go.position.set(Math.cos(a) * d, 0.05, Math.sin(a) * d);
+  var pos = slot.p;
+  // Slight random offset so they don't stack
+  var ox = (Math.random() - 0.5) * 3;
+  var oz = (Math.random() - 0.5) * 3;
+  go.position.set(pos[0] + ox, 0.05, pos[2] + oz);
   go.userData.bar.scale.x = 1;
+  go.userData._baseY = go.position.y;
   scene.add(go);
+  playAnim(go, 'spawn', { dur: 0.5 });
+
   mobs.push({
-    go: go,
-    def: def,
+    go: go, def: def,
     hp: def.hp, mhp: def.hp,
-    spawn: go.position.clone(),
+    spawn: new THREE.Vector3(pos[0], 0, pos[2]),
+    _slotIdx: pick.idx,
+    _slotRad: slot.rad || 6,
     state: 'patrol',
-    ptgt: new THREE.Vector3(go.position.x + (Math.random() - 0.5) * 8, 0, go.position.z + (Math.random() - 0.5) * 8),
+    ptgt: new THREE.Vector3(pos[0] + (Math.random() - 0.5) * slot.rad * 1.5, 0, pos[2] + (Math.random() - 0.5) * slot.rad * 1.5),
     pt: 1 + Math.random() * 3,
-    at: 0,
-    alive: true
+    at: 0, alive: true
   });
+}
+
+// ── Boss spawning ──
+function spawnBoss() {
+  if (!mapData || !mapData.boss || bossAlive) return;
+  var bd = mapData.boss;
+  var go = mkMob(bd);
+  // Spawn boss at a random slot far from player
+  var bp = [0, 0, 0];
+  if (mapData.slots && mapData.slots.length > 0) {
+    var slot = mapData.slots[Math.floor(Math.random() * mapData.slots.length)];
+    bp = slot.p;
+  }
+  go.position.set(bp[0], 0.05, bp[2]);
+  go.userData.bar.scale.x = 1;
+  go.userData._baseY = go.position.y;
+  // Make boss bigger
+  go.scale.set(1.5, 1.5, 1.5);
+  scene.add(go);
+  playAnim(go, 'spawn', { dur: 0.8 });
+
+  mobs.push({
+    go: go, def: bd,
+    hp: bd.hp, mhp: bd.hp,
+    spawn: go.position.clone(),
+    _slotIdx: -1,       // boss has no slot
+    _slotRad: 12,        // boss can chase further
+    _isBoss: true,
+    state: 'patrol',
+    ptgt: new THREE.Vector3(bp[0] + (Math.random() - 0.5) * 10, 0, bp[2] + (Math.random() - 0.5) * 10),
+    pt: 2, at: 0, alive: true
+  });
+  bossAlive = true;
+  bossTimer = 0;
+  addLog('⚠️ ' + bd.n + ' has appeared!');
 }
 
 function teleport(k) {
@@ -287,6 +444,7 @@ function handleNPC(d) {
   var npcWin = $('npc-window'), title = $('npc-title'),
       desc = $('npc-desc'), actions = $('npc-actions');
   title.textContent = d.n;
+  $('npc-gold').textContent = '💰 ' + gold + 'g';
   desc.textContent = d.d;
   actions.innerHTML = '';
 
@@ -299,14 +457,8 @@ function handleNPC(d) {
   };
 
   if (d.t === 'upgrade') {
-    addBtn('⚔️ Upgrade Weapon (' + gold + 'g)', function() {
-      var idx = inv.findIndex(function(s) { return s && s.t === 'weapon'; });
-      if (idx >= 0) tryUpgrade(idx); else addLog('No weapon in inventory!');
-    });
-    addBtn('🛡️ Upgrade Armor (' + gold + 'g)', function() {
-      var idx = inv.findIndex(function(s) { return s && s.t === 'armor'; });
-      if (idx >= 0) tryUpgrade(idx); else addLog('No armor in inventory!');
-    });
+    npcWin.style.display = 'none';
+    openUpgrade();
   } else if (d.t === 'shop') {
     var clsItems = ITEMS.filter(function(i) {
       return i.t === 'weapon' && (i.cls === window.selectedClass || i.cls === 'all');

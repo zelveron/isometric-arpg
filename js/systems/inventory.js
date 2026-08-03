@@ -44,6 +44,11 @@ function showTooltip(it, x, y) {
   }
 
   // Requirements
+  if (it.reqLv) {
+    var lvMet = P.lv >= it.reqLv;
+    html += '<div style="color:' + (lvMet ? '#8f8' : '#f88') + ';margin-bottom:2px">' +
+            'Requires: Lv.' + it.reqLv + ' (you are Lv.' + P.lv + ')' + (lvMet ? ' ✓' : ' ✗') + '</div>';
+  }
   if (it.reqStat && it.reqVal) {
     var met = P[it.reqStat] >= it.reqVal;
     html += '<div style="color:' + (met ? '#8f8' : '#f88') + ';margin-bottom:2px">' +
@@ -80,6 +85,7 @@ function hideTooltip() {
 
 function updInv() {
   if (!invGrid) return;
+  document.getElementById('inv-gold').textContent = '💰 ' + gold + 'g';
   invGrid.innerHTML = '';
 
   // ── 28 inventory slots ──
@@ -112,7 +118,7 @@ function updInv() {
 
   // ── 6 equip slots (weapon, armor, helmet, gloves, boots, acc) ──
   var eqpSlots = document.querySelectorAll('.eqp-slot');
-  var eqpKeys  = ['weapon', 'armor', 'helmet', 'gloves', 'boots', 'acc'];
+  var eqpKeys  = ['weapon', 'shield', 'armor', 'helmet', 'gloves', 'boots', 'acc'];
   for (var j = 0; j < eqpSlots.length; j++) {
     var el = eqpSlots[j], key = eqpKeys[j];
     if (equip[key]) {
@@ -130,7 +136,7 @@ function updInv() {
       })(eit));
       el.addEventListener('mouseleave', function() { hideTooltip(); });
     } else {
-      el.textContent = ['Wpn', 'Arm', 'Hel', 'Glv', 'Bts', 'Acc'][j];
+      el.textContent = ['Wpn', 'Shd', 'Arm', 'Hel', 'Glv', 'Bts', 'Acc'][j];
       el.style.color = '#aaa';
       el.style.borderColor = '#555';
     }
@@ -166,10 +172,11 @@ function addInv(it) {
 
 function eqItem(i) {
   var it = inv[i];
-  if (!it || !['weapon', 'armor', 'helmet', 'gloves', 'boots', 'acc'].includes(it.t)) return;
+  if (!it || !['weapon', 'shield', 'armor', 'helmet', 'gloves', 'boots', 'acc'].includes(it.t)) return;
   if (it.cls !== 'all' && it.cls !== window.selectedClass) {
     addLog('Wrong class! Needs ' + it.cls); return;
   }
+  if (it.reqLv && P.lv < it.reqLv) { addLog('Need Lv.' + it.reqLv + ' (you are Lv.' + P.lv + ')'); return; }
   if (it.reqStat && P[it.reqStat] < it.reqVal) {
     addLog('Need ' + it.reqVal + ' ' + it.reqStat.toUpperCase() + ' (have ' + P[it.reqStat] + ')'); return;
   }
@@ -184,7 +191,7 @@ function eqItem(i) {
 
 function tryUpgrade(i) {
   var it = inv[i];
-  if (!it || !['weapon', 'armor', 'helmet', 'gloves', 'boots', 'acc'].includes(it.t)) return;
+  if (!it || !['weapon', 'shield', 'armor', 'helmet', 'gloves', 'boots', 'acc'].includes(it.t)) return;
   var si = inv.findIndex(function(s) { return s && s.t === 'scroll'; });
   if (si < 0) { addLog('Need Blessed Scroll!'); return; }
 
@@ -204,5 +211,114 @@ function tryUpgrade(i) {
     addLog(it.n + ' downgraded...');
   }
   recalc();
+  autoSave();
+}
+
+// ── Upgrade UI ──
+var _upgItem = null;
+var _upgItemIdx = -1;
+var _upgScrollIdx = -1;
+
+function openUpgrade() {
+  _upgItem = null; _upgItemIdx = -1; _upgScrollIdx = -1;
+  document.getElementById('upg-item-slot').className = 'upg-slot';
+  document.getElementById('upg-item-slot').innerHTML = 'Item';
+  document.getElementById('upg-scroll-slot').className = 'upg-slot';
+  document.getElementById('upg-scroll-slot').innerHTML = 'Scroll';
+  document.getElementById('upg-result').textContent = '';
+  document.getElementById('upgrade-btn').style.display = 'none';
+  document.getElementById('upgrade-popup').style.display = 'block';
+}
+
+function closeUpgrade() {
+  if (_upgItem && _upgItemIdx >= 0) { inv[_upgItemIdx] = _upgItem; _upgItem = null; }
+  if (_upgScrollIdx >= 0) { inv[_upgScrollIdx] = { id:28, n:'Blessed Scroll', t:'scroll', cls:'all', icon:'📜', tier:'c', upg:0 }; }
+  _upgItem = null; _upgItemIdx = -1; _upgScrollIdx = -1;
+  document.getElementById('upgrade-popup').style.display = 'none';
+  updInv();
+}
+
+function pickUpgItem() {
+  if (_upgItem) { inv[_upgItemIdx] = _upgItem; _upgItem = null; }
+  var it = null, idx = -1;
+  for (var i = 0; i < 28; i++) {
+    if (inv[i] && ['weapon','shield','armor','helmet','gloves','boots','acc'].indexOf(inv[i].t) >= 0) {
+      it = inv[i]; idx = i; break;
+    }
+  }
+  if (!it) { addLog('No upgradable item in inventory!'); return; }
+  _upgItem = it; _upgItemIdx = idx;
+  inv[idx] = null;
+  var slot = document.getElementById('upg-item-slot');
+  slot.className = 'upg-slot filled';
+  slot.innerHTML = it.icon + '<br>' + (it.upg||0);
+  slot.style.color = '#' + itemColor(it).toString(16).padStart(6,'0');
+  slot.style.borderColor = slot.style.color;
+  checkUpgReady();
+  updInv();
+}
+
+function pickUpgScroll() {
+  if (_upgScrollIdx >= 0) { inv[_upgScrollIdx] = { id:28, n:'Blessed Scroll', t:'scroll', cls:'all', icon:'📜', tier:'c', upg:0 }; }
+  var si = -1;
+  for (var i = 0; i < 28; i++) {
+    if (inv[i] && inv[i].t === 'scroll') { si = i; break; }
+  }
+  if (si < 0) { addLog('No Blessed Scroll in inventory!'); return; }
+  _upgScrollIdx = si;
+  inv[si] = null;
+  var slot = document.getElementById('upg-scroll-slot');
+  slot.className = 'upg-slot filled';
+  slot.innerHTML = '📜<br>0';
+  slot.style.color = '#ccc';
+  slot.style.borderColor = '#ccc';
+  checkUpgReady();
+  updInv();
+}
+
+function checkUpgReady() {
+  document.getElementById('upgrade-btn').style.display =
+    (_upgItem && _upgScrollIdx >= 0) ? 'block' : 'none';
+}
+
+function doUpgrade() {
+  if (!_upgItem || _upgScrollIdx < 0) return;
+  var it = _upgItem;
+
+  var rates = [1, 0.95, 0.85, 0.7, 0.55, 0.35, 0.2, 0.08];
+  var lv = it.upg || 0;
+  var rate = rates[Math.min(lv, rates.length - 1)];
+  var result = document.getElementById('upg-result');
+
+  // Consume scroll
+  inv[_upgScrollIdx] = null;
+
+  if (Math.random() < rate) {
+    it.upg = (it.upg || 0) + 1;
+    result.innerHTML = '<span style="color:#8f8">✅ Success! ' + it.n + ' → +' + it.upg + '</span>';
+    inv[_upgItemIdx] = it; // Return upgraded item
+    var slot = document.getElementById('upg-item-slot');
+    slot.innerHTML = it.icon + '<br>' + it.upg;
+  } else if (lv >= 4 && Math.random() < 0.5) {
+    inv[_upgItemIdx] = null; // Item destroyed
+    result.innerHTML = '<span style="color:#f44">💥 ' + it.n + ' DESTROYED!</span>';
+    document.getElementById('upg-item-slot').className = 'upg-slot';
+    document.getElementById('upg-item-slot').innerHTML = 'Item';
+  } else {
+    it.upg = Math.max(0, (it.upg || 0) - 1);
+    result.innerHTML = '<span style="color:#f88">⬇ ' + it.n + ' downgraded to +' + it.upg + '</span>';
+    inv[_upgItemIdx] = it; // Return downgraded item
+    var slot2 = document.getElementById('upg-item-slot');
+    slot2.innerHTML = it.icon + '<br>' + it.upg;
+  }
+
+  _upgItem = null;
+  _upgScrollIdx = -1;
+  _upgItemIdx = -1;
+  document.getElementById('upg-scroll-slot').className = 'upg-slot';
+  document.getElementById('upg-scroll-slot').innerHTML = 'Scroll';
+  document.getElementById('upgrade-btn').style.display = 'none';
+  recalc();
+  updInv();
   autoSave();
 }

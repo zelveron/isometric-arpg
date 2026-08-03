@@ -14,6 +14,10 @@ function updateHUD() {
   $('mp-num').textContent = Math.ceil(P.mana) + '/' + P.mmana;
   $('hp-potion').textContent = '🧪' + hpPotions;
   $('mp-potion').textContent = '💧' + mpPotions;
+  // Regen indicator
+  $('hp-regen').textContent = '+3.0/s';
+  $('mp-regen').textContent = '+1.5/s';
+  $('gold-display').textContent = '💰 ' + gold;
 }
 
 function addLog(m) {
@@ -36,4 +40,19 @@ function updateCharTab() {
   $('cs-dex').textContent = P.dex;
   $('cs-int').textContent = P.int;
   $('cs-hs').textContent  = P.hpStat;
+}
+
+function updateBuffsDisplay() {
+  var el = document.getElementById('buffs-display');
+  if (!el) return;
+  el.innerHTML = '';
+  if (!P.buffs || P.buffs.length === 0) return;
+  for (var i = 0; i < P.buffs.length; i++) {
+    var b = P.buffs[i];
+    var d = document.createElement('div');
+    d.style.cssText = 'background:rgba(0,0,0,0.7);color:#fff;font-size:9px;padding:2px 5px;border-radius:4px;border:1px solid ' +
+      '#' + b.clr.toString(16).padStart(6, '0');
+    d.textContent = b.icon + ' ' + Math.ceil(b.timer) + 's';
+    el.appendChild(d);
+  }
 }

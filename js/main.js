@@ -95,6 +95,8 @@ skEls.forEach(function(el, i) {
 });
 $('attack-btn').addEventListener('click', basicAtk);
 $('attack-btn').addEventListener('touchend', function(e) { e.preventDefault(); basicAtk(); });
+$('target-btn').addEventListener('click', targetNearest);
+$('target-btn').addEventListener('touchend', function(e) { e.preventDefault(); targetNearest(); });
 $('inv-close').addEventListener('click', function() { invPopup.style.display = 'none'; });
 $('save-btn').addEventListener('click', saveGame);
 $('save-btn').addEventListener('touchend', function(e) { e.preventDefault(); saveGame(); });
@@ -104,12 +106,10 @@ $('menu-char').addEventListener('click', function() { $('char-popup').style.disp
 $('menu-char').addEventListener('touchend', function(e) { e.preventDefault(); $('char-popup').style.display = 'block'; updateCharTab(); });
 $('menu-inv').addEventListener('click', function() { invPopup.style.display = 'block'; updInv(); });
 $('menu-inv').addEventListener('touchend', function(e) { e.preventDefault(); invPopup.style.display = 'block'; updInv(); });
-$('menu-skills').addEventListener('click', function() {
-  addLog('Skills: ' + P.skills.map(function(s) { return s.icon + s.name; }).join(', '));
-});
+$('menu-skills').addEventListener('click', function() { openSkillTree(); });
 $('menu-skills').addEventListener('touchend', function(e) {
   e.preventDefault();
-  addLog('Skills: ' + P.skills.map(function(s) { return s.icon + s.name; }).join(', '));
+  openSkillTree();
 });
 $('char-close').addEventListener('click', function() { $('char-popup').style.display = 'none'; });
 $('char-close').addEventListener('touchend', function(e) { e.preventDefault(); $('char-popup').style.display = 'none'; });
@@ -158,7 +158,7 @@ $('npc-close').addEventListener('touchend', function(e) { e.preventDefault(); $(
 $('death-respawn').addEventListener('click', function() {
   $('death-popup').style.display = 'none';
   P.hp = P.mhp; P.mana = P.mmana;
-  teleport('town'); updateHUD(); autoSave();
+  teleport('town'); updateHUD();
 });
 $('death-respawn').addEventListener('touchend', function(e) {
   e.preventDefault();
@@ -202,7 +202,7 @@ window.addEventListener('click', function(e) {
       while (pp) {
         if (pp === m.go) {
           if (targetMob && targetMob.selRing) { scene.remove(targetMob.selRing); targetMob.selRing = null; }
-          targetMob = m; targetUI.style.display = 'block'; return;
+          targetMob = m; updateTargetUI(); return;
         }
         pp = pp.parent;
       }
@@ -221,7 +221,7 @@ window.addEventListener('click', function(e) {
   }
   if (bestMob) {
     if (targetMob && targetMob.selRing) { scene.remove(targetMob.selRing); targetMob.selRing = null; }
-    targetMob = bestMob; targetUI.style.display = 'block'; return;
+    targetMob = bestMob; updateTargetUI(); return;
   }
   targetMob = null; targetUI.style.display = 'none';
   mobs.forEach(function(m) { if (m.selRing) { scene.remove(m.selRing); m.selRing = null; } });
@@ -233,6 +233,9 @@ var clock = new THREE.Clock();
 function update(dt) {
   if (!P.go) return;
   gameTime += dt;
+
+  // ── Animations (idle bob, run, attack, hit, cast, die) ──
+  tickAnims(dt);
 
   // Movement
   var mx = moveInput.x, my = moveInput.y;
@@ -272,6 +275,8 @@ function update(dt) {
   mobs.forEach(function(m) {
     if (!m.alive || !P.go) return;
     var dist = m.go.position.distanceTo(P.go.position);
+    var slotDist = m._slotRad ? m.go.position.distanceTo(m.spawn) : 99;
+    var maxChase = m._slotRad || 14;
 
     if (m.state === 'patrol') {
       m.pt -= dt;
@@ -284,13 +289,15 @@ function update(dt) {
           if (d.length() > 0.01) m.go.rotation.y = Math.atan2(d.x, d.z);
         } else {
           m.pt = 1 + Math.random() * 3;
-          m.ptgt.set(m.spawn.x + (Math.random() - 0.5) * 8, 0, m.spawn.z + (Math.random() - 0.5) * 8);
+          m.ptgt.set(m.spawn.x + (Math.random() - 0.5) * maxChase, 0, m.spawn.z + (Math.random() - 0.5) * maxChase);
         }
       }
-      if (dist < 8) m.state = 'chase';
+      if (dist < 7 && slotDist < maxChase + 2) m.state = 'chase';
     }
     else if (m.state === 'chase') {
-      if (dist > 14) { m.state = 'patrol'; m.pt = 2; return; }
+      if (dist > 14 || slotDist > maxChase + 3) {
+        m.state = 'patrol'; m.pt = 0; m.ptgt.copy(m.spawn); return;
+      }
       var d = P.go.position.clone().sub(m.go.position).normalize();
       m.go.position.x += d.x * m.def.spd * dt;
       m.go.position.z += d.z * m.def.spd * dt;
@@ -298,8 +305,9 @@ function update(dt) {
       if (dist < 2.5) { m.state = 'attack'; m.at = 0; }
     }
     else if (m.state === 'attack') {
-      if (dist > 3.5) { m.state = 'chase'; return; }
-      if (dist > 14)  { m.state = 'patrol'; m.pt = 2; return; }
+      if (dist > 4.5 || slotDist > maxChase + 3) {
+        m.state = 'patrol'; m.pt = 0; m.ptgt.copy(m.spawn); return;
+      }
       var d = P.go.position.clone().sub(m.go.position).normalize();
       if (d.length() > 0.01) m.go.rotation.y = Math.atan2(d.x, d.z);
       m.at -= dt;
@@ -307,7 +315,7 @@ function update(dt) {
         var dmg = Math.max(1, m.def.atk - P.def * 0.3);
         P.hp -= dmg;
         dmgNum(P.go.position.clone().add(new THREE.Vector3(0, 2, 0)), dmg);
-        m.at = 1.5;
+        m.at = 1.0;
         updateHUD();
         if (P.hp <= 0) playerDied();
       }
@@ -323,9 +331,16 @@ function update(dt) {
     }
   });
 
-  // Mob respawn
-  if (mapData && mapData.mobs && mobs.filter(function(m) { return m.alive; }).length < MAX_MOBS && Math.random() < 0.25 * dt) {
+  // Mob respawn — fill empty slots
+  if (mapData && mapData.slots && mobs.filter(function(m) { return m.alive && !m._isBoss; }).length < MAX_MOBS && Math.random() < 0.5 * dt) {
     spawnMob();
+  }
+  // Boss timer
+  if (mapData && mapData.boss && !bossAlive) {
+    bossTimer += dt;
+    if (bossTimer >= mapData.boss.interval) {
+      spawnBoss();
+    }
   }
 
   // Projectiles
@@ -359,11 +374,18 @@ function update(dt) {
   // Mana regen
   P.mana = Math.min(P.mmana, P.mana + 1.5 * dt);
 
+  // Buff timers
+  if (P.buffs && P.buffs.length > 0) {
+    for (var bi = P.buffs.length - 1; bi >= 0; bi--) {
+      P.buffs[bi].timer -= dt;
+      if (P.buffs[bi].timer <= 0) { P.buffs.splice(bi, 1); recalc(); }
+    }
+    updateBuffsDisplay();
+  }
+
   // Target UI + selection ring
   if (targetMob && targetMob.alive) {
-    var wp = targetMob.go.position.clone(); wp.y += 2.5; wp.project(camera);
-    targetUI.style.left = ((wp.x * 0.5 + 0.5) * window.innerWidth) + 'px';
-    targetUI.style.top  = ((-wp.y * 0.5 + 0.5) * window.innerHeight) + 'px';
+    updateTargetUI();
     if (!targetMob.selRing) {
       targetMob.selRing = new THREE.Mesh(
         new THREE.RingGeometry(0.6, 0.75, 24),
@@ -390,12 +412,42 @@ function update(dt) {
   });
 
   updateHUD();
+  drawMinimap();
 }
 
 function animate() {
   requestAnimationFrame(animate);
   update(Math.min(clock.getDelta(), 0.1));
   renderer.render(scene, camera);
+}
+
+// ── Mini-map ──
+function drawMinimap() {
+  var c = document.getElementById('minimap');
+  if (!c) return;
+  var ctx = c.getContext('2d');
+  var w = c.width, h = c.height;
+  ctx.clearRect(0, 0, w, h);
+  var scale = 1.8, cx = w/2, cy = h/2;
+
+  // Portals (blue)
+  if (mapObs.portals) {
+    for (var i = 0; i < mapObs.portals.length; i++) {
+      var pp = mapObs.portals[i].userData.pd.p;
+      ctx.fillStyle = '#4488ff'; ctx.beginPath(); ctx.arc(cx + pp[0]/scale, cy + pp[2]/scale, 3, 0, Math.PI*2); ctx.fill();
+    }
+  }
+  // Mobs (orange/red)
+  for (var j = 0; j < mobs.length; j++) {
+    if (!mobs[j].alive) continue;
+    var mp = mobs[j].go.position;
+    ctx.fillStyle = mobs[j]._isBoss ? '#ff4444' : '#ff8844';
+    ctx.beginPath(); ctx.arc(cx + mp.x/scale, cy + mp.z/scale, mobs[j]._isBoss ? 4 : 2, 0, Math.PI*2); ctx.fill();
+  }
+  // Player (green)
+  if (P.go) {
+    ctx.fillStyle = '#44ff44'; ctx.beginPath(); ctx.arc(cx + P.go.position.x/scale, cy + P.go.position.z/scale, 3, 0, Math.PI*2); ctx.fill();
+  }
 }
 
 window.addEventListener('resize', function() {

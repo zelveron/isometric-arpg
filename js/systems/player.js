@@ -41,6 +41,15 @@ function recalc() {
 
   P.hp   = Math.min(P.hp, P.mhp);
   P.mana = Math.min(P.mana, P.mmana);
+
+  // Apply active buffs
+  if (P.buffs) {
+    for (var bi = 0; bi < P.buffs.length; bi++) {
+      var b = P.buffs[bi];
+      if (b.stat === 'atk') P.atk += b.val;
+      if (b.stat === 'def') P.def += b.val;
+    }
+  }
 }
 
 function lvUp() {
@@ -76,11 +85,21 @@ function startGame() {
 }
 window.startGame = startGame;
 
+// ── Helper: rebuild P.skills from skillSlots ──
+function rebuildSkills() {
+  P.skills = P.skillSlots.map(function(id) {
+    var treeSkill = PCLS.skills.find(function(s) { return s.id === id; });
+    return treeSkill ? { ...treeSkill } : { ...PCLS.skills[0] };
+  });
+  P.cds = P.skills.map(function() { return 0; });
+}
+
 function newGameInit() {
   P.str = PCLS.str; P.dex = PCLS.dex; P.int = PCLS.int; P.hpStat = PCLS.hpStat;
   P.statPts = 0;
-  P.skills = PCLS.skills.map(function(s) { return { ...s }; });
-  P.cds = P.skills.map(function() { return 0; });
+  // Start with first 3 skills equipped
+  P.skillSlots = [0, 1, 2];
+  rebuildSkills();
   P.lv = 1; P.exp = 0; P.reqExp = 100;
   recalc();
   P.hp = P.mhp; P.mana = P.mmana;
@@ -106,8 +125,10 @@ function loadSavedGame() {
     P.str = s.str || PCLS.str;  P.dex = s.dex || PCLS.dex; P.int = s.int || PCLS.int;
     P.hpStat = s.hpStat || PCLS.hpStat; P.statPts = s.statPts || 0;
     P.lv = s.lv || 1; P.exp = s.exp || 0; P.reqExp = s.reqExp || 100;
-    P.skills = PCLS.skills.map(function(sk, i) { return { ...sk }; });
-    P.cds = s.skillCds || P.skills.map(function() { return 0; });
+
+    // Restore skill slots
+    P.skillSlots = s.skillSlots || [0, 1, 2];
+    rebuildSkills();
 
     gold = s.gold || 100; bankGold = s.bankGold || 0;
     hpPotions = s.hpPot || 0; mpPotions = s.mpPot || 0;
@@ -133,7 +154,7 @@ function saveGame() {
     hp: P.hp, mhp: P.mhp, mana: P.mana, mmana: P.mmana,
     atk: P.atk, def: P.def, spd: P.spd,
     lv: P.lv, exp: P.exp, reqExp: P.reqExp,
-    skillCds: P.cds,
+    skillSlots: P.skillSlots,
     str: P.str, dex: P.dex, int: P.int, hpStat: P.hpStat, statPts: P.statPts,
     gold: gold, bankGold: bankGold, hpPot: hpPotions, mpPot: mpPotions,
     inv: inv.map(function(x) { return x ? { ...x } : null; }),
@@ -152,9 +173,7 @@ function autoSave() {
 function doStart() {
   charCreate.style.display = 'none';
   gameUI.style.display = 'block';
-  skEls.forEach(function(el, i) {
-    el.innerHTML = P.skills[i].icon + '<div class="cd-overlay" style="display:none"></div>';
-  });
+  updateSkillButtons();
   P.go = mkPlayer(PCLS);
   P.go.position.set(0, 0.05, 15);
   scene.add(P.go);

@@ -49,13 +49,21 @@ canvas{display:block}
 .stat-btn{padding:8px 4px;background:rgba(255,255,255,0.06);border:1px solid #444;border-radius:8px;color:#fff;cursor:pointer;font-size:11px}
 .stat-btn:active{background:rgba(240,192,64,0.2);border-color:#f0c040}
 #target-ui{position:absolute;top:14%;left:50%;transform:translate(-50%,-50%);color:#fff;font-size:12px;font-weight:bold;text-shadow:0 0 8px #f00;pointer-events:none;display:none;text-align:center;background:rgba(0,0,0,0.6);padding:4px 12px;border-radius:8px;line-height:1.5}
-#inv-popup{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,30,0.95);border:2px solid #555;border-radius:14px;padding:12px;z-index:20;display:none;min-width:280px;max-height:75vh;overflow-y:auto;color:#fff}
-#inv-popup h3{text-align:center;margin-bottom:8px;font-size:13px}
-.inv-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
-.inv-slot{aspect-ratio:1;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);border-radius:3px;font-size:8px;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;color:#555;min-width:26px}
+#inv-popup{position:absolute;top:50%;right:10px;transform:translateY(-50%);background:rgba(10,10,30,0.95);border:2px solid #555;border-radius:14px;padding:12px;z-index:20;display:none;width:240px;max-height:80vh;overflow-y:auto;color:#fff}
+#inv-popup h3{text-align:center;margin-bottom:6px;font-size:12px}
+.inv-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+.inv-slot{aspect-ratio:1;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.2);border-radius:3px;font-size:7px;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer;color:#555}
 .inv-slot:active{background:rgba(240,192,64,0.2)}
-.eqp-row{display:flex;gap:2px;margin-bottom:8px}
-.eqp-slot{flex:1;aspect-ratio:1;background:rgba(255,255,255,0.03);border:1px solid #555;border-radius:3px;font-size:7px;display:flex;align-items:center;justify-content:center;text-align:center;cursor:pointer}
+.paperdoll{position:relative;width:120px;height:180px;margin:0 auto 8px;background:rgba(255,255,255,0.03);border-radius:10px}
+.pd-slot{position:absolute;width:32px;height:32px;background:rgba(255,255,255,0.05);border:2px dashed #444;border-radius:6px;font-size:7px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#666;text-align:center;line-height:1.1}
+.pd-slot.filled{border-style:solid;border-color:#888;background:rgba(0,0,0,0.3);font-size:8px}
+.pd-head{top:2px;left:50%;transform:translateX(-50%)}
+.pd-weapon{top:55px;right:2px}
+.pd-offhand{top:55px;left:2px}
+.pd-armor{top:80px;left:50%;transform:translateX(-50%)}
+.pd-gloves{top:120px;right:2px}
+.pd-boots{top:150px;left:50%;transform:translateX(-50%)}
+.pd-acc{top:120px;left:2px}
 #inv-close{width:100%;margin-top:10px;padding:8px;background:#c0392b;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px}
 #loot-log{position:absolute;bottom:160px;left:8px;color:#ffcc00;font-size:9px;pointer-events:none;max-height:80px;overflow:hidden}
 #npc-window{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,30,0.95);border:2px solid #f0c040;border-radius:14px;padding:14px;z-index:25;display:none;min-width:240px;color:#fff;text-align:center}
@@ -76,7 +84,7 @@ canvas{display:block}
 .upg-result{margin:8px 0;font-size:12px;min-height:18px}
 #upgrade-btn{margin-top:6px;padding:10px 30px;background:linear-gradient(135deg,#f0c040,#c08020);color:#1a1a1a;border:none;border-radius:20px;font-size:14px;font-weight:bold;cursor:pointer;display:none}
 #upgrade-close{margin-top:8px;padding:6px 0;width:100%;background:rgba(200,50,50,0.4);color:#fff;border:1px solid #c0392b;border-radius:8px;cursor:pointer;font-size:12px}
-#skill-tree-popup{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,30,0.97);border:2px solid #f0c040;border-radius:14px;padding:14px;z-index:25;display:none;min-width:300px;max-width:340px;color:#fff;text-align:center;max-height:80vh;overflow-y:auto}
+#skill-tree-popup{position:absolute;bottom:80px;right:10px;background:rgba(10,10,30,0.97);border:2px solid #f0c040;border-radius:14px;padding:14px;z-index:25;display:none;min-width:300px;max-width:340px;color:#fff;text-align:center;max-height:60vh;overflow-y:auto}
 #skill-tree-popup h3{color:#f0c040;font-size:15px;margin-bottom:8px}
 .skill-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
 .skill-card{background:rgba(255,255,255,0.06);border:2px solid #444;border-radius:10px;padding:8px 5px;text-align:center;cursor:pointer;transition:all .15s;font-size:10px;min-height:90px}
@@ -101,7 +109,8 @@ canvas{display:block}
 <div class="subtitle">Select a class to begin</div>
 <div class="class-grid">
 <div class="class-card" data-class="warrior" onclick="selectClass('warrior')"><div class="icon">🛡️</div><div class="name">Warrior</div><div class="desc">Tank. High HP &amp; defense.</div><div class="stats">❤️220 ⚔️18 🛡️12</div></div>
-<div class="class-card" data-class="rogue" onclick="selectClass('rogue')"><div class="icon">🗡️</div><div class="name">Rogue</div><div class="desc">Fast dual-wield. Crits!</div><div class="stats">❤️140 ⚔️24 🏃Fast</div></div>
+<div class="class-card" data-class="assassin" onclick="selectClass('assassin')"><div class="icon">🗡️</div><div class="name">Assassin</div><div class="desc">Dual daggers. Stealth &amp; poison.</div><div class="stats">❤️140 ⚔️24 🏃Fast</div></div>
+<div class="class-card" data-class="archer" onclick="selectClass('archer')"><div class="icon">🏹</div><div class="name">Archer</div><div class="desc">Ranged bow. Precision &amp; crits.</div><div class="stats">❤️130 ⚔️26 🏹Range</div></div>
 <div class="class-card" data-class="mage" onclick="selectClass('mage')"><div class="icon">🔮</div><div class="name">Mage</div><div class="desc">Ranged spells. High dmg.</div><div class="stats">❤️110 ⚔️32 💧130</div></div>
 <div class="class-card" data-class="priest" onclick="selectClass('priest')"><div class="icon">✨</div><div class="name">Priest</div><div class="desc">Healer &amp; buffer.</div><div class="stats">❤️160 ⚔️14 💚Heals</div></div>
 </div>
@@ -109,11 +118,15 @@ canvas{display:block}
 <button id="continue-btn" style="display:none" onclick="loadGame()">📂 Continue</button>
 </div>
 <div id="game-ui">
-<div id="top-bar"><div id="hp-mp"><div class="hp-line"><div class="hp-fill" id="hp-fill" style="width:100%"></div><span class="bar-num" id="hp-num">200/200</span><span style="position:absolute;right:4px;top:0;font-size:6px;color:#8f8" id="hp-regen">+3.0/s</span></div><div class="mp-line"><div class="mp-fill" id="mp-fill" style="width:100%"></div><span class="bar-num" id="mp-num">80/80</span><span style="position:absolute;right:4px;top:0;font-size:6px;color:#8af" id="mp-regen">+1.5/s</span></div><div id="exp-bar"><div id="exp-fill" style="width:0%"></div></div></div><div id="lvl-badge">Lv.1</div><span id="gold-display" style="color:#f0c040;font-size:10px;font-weight:bold">💰 100</span><button id="save-btn" style="font-size:10px;padding:2px 6px;background:rgba(100,200,100,0.2);color:#8f8;border:1px solid #4a4;border-radius:4px;cursor:pointer;margin-left:4px">💾</button></div>
+<div id="top-bar"><div id="hp-mp"><div class="hp-line"><div class="hp-fill" id="hp-fill" style="width:100%"></div><span class="bar-num" id="hp-num">200/200</span><span style="position:absolute;right:4px;top:0;font-size:6px;color:#8f8" id="hp-regen">+3.0/s</span></div><div class="mp-line"><div class="mp-fill" id="mp-fill" style="width:100%"></div><span class="bar-num" id="mp-num">80/80</span><span style="position:absolute;right:4px;top:0;font-size:6px;color:#8af" id="mp-regen">+1.5/s</span></div><div id="exp-bar" style="position:relative"><div id="exp-fill" style="width:0%"></div><span class="bar-num" id="exp-num" style="font-size:7px">0/100</span></div></div><div id="lvl-badge">Lv.1</div><span id="gold-display" style="color:#f0c040;font-size:10px;font-weight:bold">💰 100</span><span id="quick-stats" style="color:#ccc;font-size:9px;margin-left:4px">⚔️15 🛡️5</span><button id="save-btn" style="font-size:10px;padding:2px 6px;background:rgba(100,200,100,0.2);color:#8f8;border:1px solid #4a4;border-radius:4px;cursor:pointer;margin-left:4px">💾</button><button id="bot-btn" style="font-size:10px;padding:2px 6px;background:rgba(200,150,50,0.3);color:#f0c040;border:1px solid #c08020;border-radius:4px;cursor:pointer;margin-left:4px">🤖</button><span id="status-bar" style="display:inline-flex;gap:2px;margin-left:4px;font-size:9px;vertical-align:middle"></span></div>
 <div id="buffs-display" style="position:absolute;top:72px;left:8px;display:flex;gap:3px"></div>
-<canvas id="minimap" width="100" height="100" style="position:absolute;bottom:15px;left:155px;border-radius:8px;border:2px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.5);pointer-events:none"></canvas>
+<div id="party-panel" style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.7);border:1px solid #4488ff;border-radius:8px;padding:6px 10px;display:none;min-width:100px"></div>
+<div id="quest-tracker" style="position:absolute;top:95px;left:8px;color:#ffcc00;font-size:8px;background:rgba(0,0,0,0.6);padding:3px 8px;border-radius:6px;display:none;line-height:1.4;max-width:160px"></div>
+<canvas id="minimap" width="130" height="130" style="position:absolute;top:62px;left:8px;border-radius:10px;border:2px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.5);pointer-events:none;z-index:5"></canvas>
+<div id="loot-log" style="position:absolute;top:62px;left:145px;color:#ffcc00;font-size:8px;pointer-events:none;max-height:130px;overflow:hidden;background:rgba(0,0,0,0.5);padding:3px 6px;border-radius:6px;max-width:170px;line-height:1.4"></div>
 <div id="map-name">Town</div>
 <div id="target-ui">🎯</div>
+<div id="dps-display" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#ffcc00;font-size:14px;font-weight:bold;pointer-events:none;display:none;background:rgba(0,0,0,0.7);padding:6px 14px;border-radius:8px"></div>
 <div id="loot-log"></div>
 <div id="move-zone"><div id="move-stick"><div class="thumb"></div></div></div>
 <div id="skill-panel">
@@ -130,9 +143,25 @@ canvas{display:block}
 <button id="menu-char" style="padding:8px 16px;border-radius:20px;background:rgba(0,0,0,0.7);border:1px solid #555;color:#fff;font-size:13px;cursor:pointer">👤 Char</button>
 <button id="menu-skills" style="padding:8px 16px;border-radius:20px;background:rgba(0,0,0,0.7);border:1px solid #555;color:#fff;font-size:13px;cursor:pointer">⚡ Skills</button>
 </div>
-<div id="inv-popup"><h3>Inventory <span style="color:#f0c040;font-size:11px" id="inv-gold"></span></h3><div class="eqp-row"><div class="eqp-slot">⚔️Wpn</div><div class="eqp-slot">🛡️Shd</div><div class="eqp-slot">🛡️Arm</div><div class="eqp-slot">⛑️Hel</div><div class="eqp-slot">🧤Glv</div><div class="eqp-slot">👢Bts</div><div class="eqp-slot">💍Acc</div></div><div class="inv-grid" id="inv-grid"></div><button id="inv-close">Close</button></div>
+<div id="inv-popup"><h3>🎒 Inventory <span style="color:#f0c040;font-size:10px" id="inv-gold"></span></h3>
+<div class="paperdoll" id="paperdoll" style="height:210px;width:130px">
+  <div class="pd-slot pd-head" data-slot="helmet" title="Helmet">⛑️</div>
+  <div class="pd-slot" style="top:38px;left:50%;transform:translateX(-50%)" data-slot="pauldron" title="Pauldron">🦺</div>
+  <div class="pd-slot" style="top:38px;right:2px" data-slot="earring1" title="Earring">💎</div>
+  <div class="pd-slot" style="top:38px;left:2px" data-slot="earring2" title="Earring">💎</div>
+  <div class="pd-slot" style="top:73px;right:2px" data-slot="weapon1" title="Weapon 1">⚔️</div>
+  <div class="pd-slot" style="top:73px;left:2px" data-slot="weapon2" title="Weapon 2 / Shield">🛡️</div>
+  <div class="pd-slot" style="top:73px;left:50%;transform:translateX(-50%)" data-slot="pendant" title="Pendant">📿</div>
+  <div class="pd-slot" style="top:108px;right:2px" data-slot="ring1" title="Ring 1">💍</div>
+  <div class="pd-slot" style="top:108px;left:2px" data-slot="ring2" title="Ring 2">💍</div>
+  <div class="pd-slot" style="top:108px;left:50%;transform:translateX(-50%)" data-slot="gauntlet" title="Gauntlet">🤖</div>
+  <div class="pd-slot" style="top:142px;right:2px" data-slot="gloves" title="Gloves">🧤</div>
+  <div class="pd-slot" style="top:142px;left:50%;transform:translateX(-50%)" data-slot="belt" title="Belt">⛓️</div>
+  <div class="pd-slot" style="top:178px;left:50%;transform:translateX(-50%)" data-slot="boots" title="Boots">👢</div>
+</div>
+<div class="inv-grid" id="inv-grid"></div><button id="inv-close">Close</button></div>
 <div id="npc-window"><h3 id="npc-title"></h3><div style="color:#f0c040;font-size:10px;margin-bottom:4px" id="npc-gold"></div><div class="npc-desc" id="npc-desc"></div><div id="npc-actions"></div><button class="npc-close" id="npc-close">Close</button></div>
-<div id="char-popup" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,30,0.95);border:2px solid #555;border-radius:14px;padding:14px;z-index:20;display:none;min-width:260px;color:#fff;font-size:12px;text-align:center">
+<div id="char-popup" style="position:absolute;top:50%;left:10px;transform:translateY(-50%);background:rgba(10,10,30,0.95);border:2px solid #555;border-radius:14px;padding:14px;z-index:20;display:none;min-width:260px;color:#fff;font-size:12px;text-align:center">
 <h3 style="margin-bottom:8px;color:#f0c040">👤 Character</h3>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;text-align:left;margin-bottom:8px">
 <div>Lv.<span id="cs-lv">1</span> ⭐<span id="cs-exp">0/100</span></div><div>ATK: <span id="cs-atk">15</span></div>
@@ -149,7 +178,7 @@ canvas{display:block}
 <p style="color:#aaa;font-size:9px;margin:6px 0 0">STR=War | DEX=Rog | INT=Mage/Pri | HP=All</p>
 <button id="char-close" style="width:100%;margin-top:8px;padding:8px;background:#c0392b;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:12px">Close</button>
 </div>
-<div id="death-popup"><h3>💀 You Died!</h3><p id="death-exp"></p><button id="death-respawn">Respawn at Town</button></div>
+<div id="death-popup"><h3>💀 You Died!</h3><p id="death-exp"></p><p id="death-recap" style="color:#ff6644;font-size:10px"></p><button id="death-respawn">Respawn at Town</button></div>
 <div id="upgrade-popup">
   <h3>⚒️ Upgrade</h3>
   <div class="upg-slots">
@@ -159,6 +188,14 @@ canvas{display:block}
   <div class="upg-result" id="upg-result"></div>
   <button id="upgrade-btn" onclick="doUpgrade()">⚒️ Upgrade</button>
   <button id="upgrade-close" onclick="closeUpgrade()">Close</button>
+</div>
+<div id="stash-popup" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,30,0.97);border:2px solid #ddcc44;border-radius:14px;padding:14px;z-index:26;display:none;min-width:300px;color:#fff;text-align:center;max-height:75vh;overflow-y:auto">
+  <h3 style="color:#ddcc44;font-size:15px;margin-bottom:8px">📦 Stash</h3>
+  <div class="inv-grid" id="stash-grid"></div>
+  <div style="margin-top:10px;display:flex;gap:6px">
+    <button id="stash-inv-btn" style="flex:1;padding:10px;background:rgba(255,255,255,0.08);border:1px solid #555;border-radius:8px;color:#fff;font-size:12px;cursor:pointer">📥 Store from Inv</button>
+    <button onclick="closeStash()" style="flex:1;padding:10px;background:rgba(200,50,50,0.4);border:1px solid #c0392b;border-radius:8px;color:#fff;font-size:12px;cursor:pointer">Close</button>
+  </div>
 </div>
 <div id="skill-tree-popup">
   <h3>⚡ Skill Tree</h3>
@@ -181,11 +218,13 @@ if(localStorage.getItem('arpg_save'))document.getElementById('continue-btn').sty
 <script src="js/data/classes.js"></script>
 <script src="js/data/items.js"></script>
 <script src="js/data/maps.js"></script>
+<script src="js/data/quests.js"></script>
 <script src="js/state.js"></script>
 <script src="js/systems/hud.js"></script>
 <script src="js/systems/inventory.js"></script>
 <script src="js/systems/skills.js"></script>
 <script src="js/systems/combat.js"></script>
+<script src="js/systems/companions.js"></script>
 <script src="js/systems/animations.js"></script>
 <script src="js/systems/player.js"></script>
 <script src="js/systems/world.js"></script>

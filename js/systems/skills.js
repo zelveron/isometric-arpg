@@ -41,7 +41,7 @@ function openSkillTree() {
       '<div class="sk-lvl">' + (unlocked ? '⚡ Lv.' + sk.lvlReq : '🔒 Lv.' + sk.lvlReq) + '</div>' +
       '<div class="sk-desc">' + sk.desc + '</div>' +
       '<div class="sk-stats">' +
-        (sk.dmg !== 0 ? 'DMG:' + (sk.dmg > 0 ? '+' + sk.dmg : sk.dmg) + ' ' : '') +
+        (sk.dmgMult ? (sk.dmgMult > 0 ? '⚔️' + sk.dmgMult.toFixed(1) + 'x ATK ' : (sk.dmgMult < 0 ? '💚' + Math.abs(sk.dmgMult).toFixed(1) + 'x ATK ' : '')) : '') +
         'CD:' + sk.cd + 's 💧' + sk.mana +
       '</div>';
 

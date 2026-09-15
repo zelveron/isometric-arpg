@@ -36,14 +36,17 @@ canvas{display:block}
 #exp-bar{height:7px;border-radius:3px;background:rgba(0,0,0,0.5);overflow:hidden;margin-top:2px}
 #exp-fill{height:100%;background:#f39c12;transition:width .3s;border-radius:3px}
 #lvl-badge{background:rgba(0,0,0,0.6);color:#f0c040;font-weight:bold;font-size:13px;padding:3px 8px;border-radius:8px;min-width:35px;text-align:center}
-#map-name{position:absolute;top:72px;right:8px;color:#fff;font-size:10px;background:rgba(0,0,0,0.6);padding:2px 10px;border-radius:6px}
-#move-zone{position:absolute;bottom:15px;left:15px;width:130px;height:130px}
-#move-stick{position:absolute;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,0.1);border:3px solid rgba(255,255,255,0.25);transform:translate(-50%,-50%);left:60px;top:60px;display:none}
+#map-name{position:absolute;top:234px;left:8px;width:170px;color:#fff;font-size:10px;background:rgba(0,0,0,0.6);padding:2px 10px;border-radius:6px;text-align:center}
+#move-zone{position:absolute;bottom:15px;left:15px;width:130px;height:130px;pointer-events:none}
+#move-stick{position:fixed;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,0.1);border:3px solid rgba(255,255,255,0.25);transform:translate(-50%,-50%);left:0;top:0;display:none;pointer-events:none;z-index:40}
 #move-stick .thumb{position:absolute;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,0.35);border:2px solid rgba(255,255,255,0.5);transform:translate(-50%,-50%);top:50%;left:50%}
 #skill-panel{position:absolute;bottom:15px;right:8px;display:grid;grid-template-columns:repeat(3,50px);gap:5px;justify-items:center}
-.skill-btn{width:50px;height:50px;border-radius:13px;border:2px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.6);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative}
+.skill-btn{width:50px;height:50px;border-radius:13px;border:2px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.6);color:#fff;font-size:18px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden}
+.ult-btn{grid-column:1/-1;width:100%;height:44px;border-radius:13px;background:linear-gradient(135deg,#ffcc00,#ff8800);border:2px solid #ffcc00;font-size:22px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;overflow:hidden;color:#fff;text-shadow:0 0 8px #000}
+.ult-btn:active{transform:scale(0.94);border-color:#fff}
 .skill-btn:active{transform:scale(0.9);border-color:#f0c040}
-.skill-btn .cd-overlay{position:absolute;inset:0;background:rgba(0,0,0,0.7);border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;color:#fff;pointer-events:none}
+.skill-btn .cd-overlay{position:absolute;inset:0;background:rgba(0,0,0,0.7);border-radius:11px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;color:#fff;pointer-events:none;z-index:2}
+.skill-btn .cd-sweep{position:absolute;inset:0;border-radius:13px;pointer-events:none;display:none;z-index:1}
 #attack-btn{width:50px;height:50px;border-radius:50%;background:rgba(220,60,40,0.5);border:3px solid rgba(255,255,255,0.4);font-size:22px}
 .potion-btn{font-size:10px!important}
 .stat-btn{padding:8px 4px;background:rgba(255,255,255,0.06);border:1px solid #444;border-radius:8px;color:#fff;cursor:pointer;font-size:11px}
@@ -79,8 +82,12 @@ canvas{display:block}
 #upgrade-popup{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,30,0.97);border:2px solid #c08020;border-radius:14px;padding:14px;z-index:26;display:none;min-width:260px;color:#fff;text-align:center}
 #upgrade-popup h3{color:#f0c040;font-size:15px;margin-bottom:8px}
 .upg-slots{display:flex;gap:10px;justify-content:center;margin-bottom:8px}
-.upg-slot{width:70px;height:70px;background:rgba(255,255,255,0.06);border:2px dashed #555;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;color:#555;cursor:pointer;flex-direction:column;font-size:8px}
+.upg-slot{width:70px;height:70px;background:rgba(255,255,255,0.06);border:2px dashed #555;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;color:#555;cursor:pointer;flex-direction:column;font-size:8px;position:relative;overflow:hidden}
 .upg-slot.filled{border-style:solid;border-color:#f0c040;font-size:24px}
+.upg-flash{position:absolute;inset:0;border-radius:10px;pointer-events:none;opacity:0;z-index:5}
+@keyframes upgClose{0%{opacity:0;transform:scale(0.2)}55%{opacity:1;transform:scale(1.08)}100%{opacity:0.95;transform:scale(1)}}
+@keyframes upgReveal{0%{opacity:1}100%{opacity:0}}
+@keyframes upgShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-3px)}40%{transform:translateX(3px)}60%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
 .upg-result{margin:8px 0;font-size:12px;min-height:18px}
 #upgrade-btn{margin-top:6px;padding:10px 30px;background:linear-gradient(135deg,#f0c040,#c08020);color:#1a1a1a;border:none;border-radius:20px;font-size:14px;font-weight:bold;cursor:pointer;display:none}
 #upgrade-close{margin-top:8px;padding:6px 0;width:100%;background:rgba(200,50,50,0.4);color:#fff;border:1px solid #c0392b;border-radius:8px;cursor:pointer;font-size:12px}
@@ -101,6 +108,45 @@ canvas{display:block}
 .skill-slot-select button{flex:1;padding:10px;background:rgba(255,255,255,0.08);border:1px solid #555;border-radius:8px;color:#fff;font-size:14px;cursor:pointer}
 .skill-slot-select button:hover{border-color:#f0c040;background:rgba(240,192,64,0.15)}
 #skill-tree-close{margin-top:10px;padding:8px 0;width:100%;background:rgba(200,50,50,0.4);color:#fff;border:1px solid #c0392b;border-radius:8px;cursor:pointer;font-size:12px}
+#quest-tracker{position:absolute;top:236px;left:8px;width:170px;background:rgba(10,10,30,0.85);border:1px solid #c08020;border-radius:8px;padding:6px 8px;display:none;color:#fff;font-size:9px;line-height:1.35;z-index:6}
+.quest-title{color:#ffcc00;font-weight:bold;font-size:10px}
+.quest-desc{color:#ccc;font-size:8px;margin-top:2px}
+.quest-bar{height:6px;background:rgba(255,255,255,0.15);border-radius:3px;margin-top:4px;overflow:hidden}
+.quest-fill{height:100%;background:linear-gradient(90deg,#ffcc00,#ff8800);width:0%;border-radius:3px;transition:width .3s}
+.quest-count{color:#ffcc00;font-size:8px;margin-top:2px;text-align:right}
+.quest-reward{color:#8f8;font-size:8px;margin-top:2px}
+#combat-log-panel{position:absolute;top:50%;left:8px;transform:translateY(-50%);width:210px;max-height:62vh;background:rgba(5,5,15,0.92);border:1px solid #556;border-radius:10px;padding:6px;z-index:30;display:none;color:#fff;font-size:8px;overflow:hidden}
+#combat-log-panel h4{color:#ccc;margin:0 0 4px;text-align:center;font-size:10px;border-bottom:1px solid rgba(255,255,255,0.12);padding-bottom:3px}
+#combat-log-body{max-height:calc(62vh - 26px);overflow-y:auto;line-height:1.35}
+.cl-entry{padding:1px 2px;border-bottom:1px solid rgba(255,255,255,0.05);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl-done{color:#8f8}
+.cl-taken{color:#f88}
+.cl-sys{color:#ccb}
+#menu-pickup{padding:8px 12px;border-radius:20px;background:rgba(100,160,255,0.25);border:1px solid #4488ff;color:#aaccff;font-size:13px;cursor:pointer}
+#boss-bar-wrap{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:min(320px,58vw);display:none;z-index:15;text-align:center}
+#boss-bar-name{color:#ff6644;font-size:12px;font-weight:bold;text-shadow:0 0 8px #000;margin-bottom:2px}
+#boss-bar{position:relative;height:10px;background:rgba(0,0,0,0.7);border:1px solid #ff6644;border-radius:5px;overflow:hidden}
+#boss-bar-fill{height:100%;background:linear-gradient(90deg,#ff4444,#ff8844);width:100%;transition:width .15s}
+#auction-popup{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:linear-gradient(135deg,#1a1408,#2a1f0d);border:3px solid #d4af37;border-radius:16px;padding:16px;z-index:28;display:none;min-width:380px;max-width:94vw;color:#fff;text-align:center;max-height:82vh;overflow-y:auto;box-shadow:0 0 44px rgba(212,175,55,0.45)}
+#auction-popup h3{color:#d4af37;font-size:18px;margin-bottom:2px;text-shadow:0 0 12px #d4af37;letter-spacing:1px}
+.auction-tabs{display:flex;gap:6px;justify-content:center;margin:8px 0}
+.auction-tab-btn{flex:1;padding:8px;background:rgba(255,255,255,0.06);border:1px solid #d4af37;border-radius:8px;color:#fff;font-size:12px;cursor:pointer}
+.auction-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.auction-card{border:1px solid #555;border-radius:10px;padding:8px;background:rgba(0,0,0,0.35)}
+.auction-icon{font-size:26px}
+.auction-name{font-size:10px;font-weight:bold;margin:2px 0}
+.auction-tier{font-size:8px;color:#aaa}
+.auction-price{font-size:12px;color:#ffd700;font-weight:bold;margin:2px 0}
+.auction-time{font-size:8px;color:#888}
+.auction-stats{font-size:8px;color:#bbb;margin:3px 0;line-height:1.35}
+.auction-filters{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin:4px 0}
+.auction-filter-label{font-size:8px;color:#d4af37;align-self:center;margin-right:2px}
+.auction-filter{padding:3px 7px;background:rgba(255,255,255,0.06);border:1px solid #555;border-radius:10px;color:#ccc;font-size:8px;cursor:pointer}
+.auction-filter.on{background:rgba(212,175,55,0.3);border-color:#d4af37;color:#ffd700}
+.auction-seller{font-size:8px;color:#888}
+.auction-buy{display:block;width:100%;margin-top:4px;padding:5px;background:rgba(212,175,55,0.25);border:1px solid #d4af37;border-radius:6px;color:#ffd700;font-size:10px;cursor:pointer}
+.auction-list{display:block;width:100%;margin-top:3px;padding:5px;background:rgba(100,160,255,0.2);border:1px solid #4488ff;border-radius:6px;color:#aaccff;font-size:10px;cursor:pointer}
+.auction-sell-row{display:flex;align-items:center;gap:6px;justify-content:space-between;background:rgba(255,255,255,0.05);border:1px solid #444;border-radius:8px;padding:5px 8px;margin-bottom:4px;font-size:10px}
 </style>
 </head>
 <body>
@@ -118,30 +164,34 @@ canvas{display:block}
 <button id="continue-btn" style="display:none" onclick="loadGame()">📂 Continue</button>
 </div>
 <div id="game-ui">
-<div id="top-bar"><div id="hp-mp"><div class="hp-line"><div class="hp-fill" id="hp-fill" style="width:100%"></div><span class="bar-num" id="hp-num">200/200</span><span style="position:absolute;right:4px;top:0;font-size:6px;color:#8f8" id="hp-regen">+3.0/s</span></div><div class="mp-line"><div class="mp-fill" id="mp-fill" style="width:100%"></div><span class="bar-num" id="mp-num">80/80</span><span style="position:absolute;right:4px;top:0;font-size:6px;color:#8af" id="mp-regen">+1.5/s</span></div><div id="exp-bar" style="position:relative"><div id="exp-fill" style="width:0%"></div><span class="bar-num" id="exp-num" style="font-size:7px">0/100</span></div></div><div id="lvl-badge">Lv.1</div><span id="gold-display" style="color:#f0c040;font-size:10px;font-weight:bold">💰 100</span><span id="quick-stats" style="color:#ccc;font-size:9px;margin-left:4px">⚔️15 🛡️5</span><button id="save-btn" style="font-size:10px;padding:2px 6px;background:rgba(100,200,100,0.2);color:#8f8;border:1px solid #4a4;border-radius:4px;cursor:pointer;margin-left:4px">💾</button><button id="bot-btn" style="font-size:10px;padding:2px 6px;background:rgba(200,150,50,0.3);color:#f0c040;border:1px solid #c08020;border-radius:4px;cursor:pointer;margin-left:4px">🤖</button><span id="status-bar" style="display:inline-flex;gap:2px;margin-left:4px;font-size:9px;vertical-align:middle"></span></div>
-<div id="buffs-display" style="position:absolute;top:72px;left:8px;display:flex;gap:3px"></div>
+<div id="top-bar"><div id="hp-mp"><div class="hp-line"><div class="hp-fill" id="hp-fill" style="width:100%"></div><span class="bar-num" id="hp-num">200/200</span><span style="position:absolute;right:4px;top:0;font-size:6px;color:#8f8" id="hp-regen">+3.0/s</span></div><div class="mp-line"><div class="mp-fill" id="mp-fill" style="width:100%"></div><span class="bar-num" id="mp-num">80/80</span><span style="position:absolute;right:4px;top:0;font-size:6px;color:#8af" id="mp-regen">+1.5/s</span></div><div id="exp-bar" style="position:relative"><div id="exp-fill" style="width:0%"></div><span class="bar-num" id="exp-num" style="font-size:7px">0/100</span></div></div><div id="lvl-badge">Lv.1</div><span id="gold-display" style="color:#f0c040;font-size:10px;font-weight:bold">💰 100</span><span id="quick-stats" style="color:#ccc;font-size:9px;margin-left:4px">⚔️15 🛡️5</span><button id="save-btn" style="font-size:10px;padding:2px 6px;background:rgba(100,200,100,0.2);color:#8f8;border:1px solid #4a4;border-radius:4px;cursor:pointer;margin-left:4px">💾</button><button id="bot-btn" style="font-size:10px;padding:2px 6px;background:rgba(200,150,50,0.3);color:#f0c040;border:1px solid #c08020;border-radius:4px;cursor:pointer;margin-left:4px">🤖</button><button id="bot-settings-btn" style="font-size:10px;padding:2px 6px;background:rgba(150,150,200,0.3);color:#aaccff;border:1px solid #4488aa;border-radius:4px;cursor:pointer;margin-left:2px">⚙️</button><button id="combat-log-btn" onclick="toggleCombatLog()" style="font-size:10px;padding:2px 6px;background:rgba(150,150,150,0.3);color:#ddd;border:1px solid #888;border-radius:4px;cursor:pointer;margin-left:2px">📜</button><span id="status-bar" style="display:inline-flex;gap:2px;margin-left:4px;font-size:9px;vertical-align:middle"></span></div>
+<div id="buffs-display" style="position:absolute;top:236px;left:185px;display:flex;gap:3px"></div>
 <div id="party-panel" style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.7);border:1px solid #4488ff;border-radius:8px;padding:6px 10px;display:none;min-width:100px"></div>
-<div id="quest-tracker" style="position:absolute;top:95px;left:8px;color:#ffcc00;font-size:8px;background:rgba(0,0,0,0.6);padding:3px 8px;border-radius:6px;display:none;line-height:1.4;max-width:160px"></div>
-<canvas id="minimap" width="130" height="130" style="position:absolute;top:62px;left:8px;border-radius:10px;border:2px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.5);pointer-events:none;z-index:5"></canvas>
-<div id="loot-log" style="position:absolute;top:62px;left:145px;color:#ffcc00;font-size:8px;pointer-events:none;max-height:130px;overflow:hidden;background:rgba(0,0,0,0.5);padding:3px 6px;border-radius:6px;max-width:170px;line-height:1.4"></div>
+<div id="quest-tracker"></div>
+<canvas id="minimap" width="170" height="170" style="position:absolute;top:62px;left:8px;border-radius:10px;border:2px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.5);pointer-events:none;z-index:5"></canvas>
+<div id="loot-log" style="position:absolute;top:62px;left:185px;color:#ffcc00;font-size:8px;pointer-events:none;max-height:130px;overflow:hidden;background:rgba(0,0,0,0.5);padding:3px 6px;border-radius:6px;max-width:150px;line-height:1.4"></div>
 <div id="map-name">Town</div>
+<div id="boss-bar-wrap"><div id="boss-bar-name"></div><div id="boss-bar"><div id="boss-bar-fill"></div></div></div>
+<div id="combat-log-panel"><h4>📜 Combat Log <span style="float:right;cursor:pointer;color:#f88" onclick="toggleCombatLog()">✕</span></h4><div id="combat-log-body"></div></div>
 <div id="target-ui">🎯</div>
 <div id="dps-display" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#ffcc00;font-size:14px;font-weight:bold;pointer-events:none;display:none;background:rgba(0,0,0,0.7);padding:6px 14px;border-radius:8px"></div>
-<div id="loot-log"></div>
+<div id="combo-display" style="position:absolute;top:16%;left:50%;transform:translate(-50%,-50%);color:#ffdd44;font-size:24px;font-weight:900;pointer-events:none;display:none;text-shadow:0 0 8px #000,0 0 18px #ff8800;letter-spacing:2px"></div>
 <div id="move-zone"><div id="move-stick"><div class="thumb"></div></div></div>
 <div id="skill-panel">
+<button class="skill-btn ult-btn" id="ult-btn" style="display:none"><span id="ult-icon">⭐</span><div class="cd-sweep" style="display:none"></div><div class="cd-overlay" style="display:none"></div></button>
 <button class="skill-btn" id="sk0">🔥<div class="cd-overlay" style="display:none"></div></button>
 <button class="skill-btn" id="sk1">💥<div class="cd-overlay" style="display:none"></div></button>
 <button class="skill-btn" id="sk2">⚡<div class="cd-overlay" style="display:none"></div></button>
 <button class="skill-btn" id="attack-btn">⚔️</button>
-<button class="skill-btn potion-btn" id="hp-potion" style="background:rgba(200,50,50,0.4);border-color:#e74c3c;font-size:12px">🧪0</button>
-<button class="skill-btn potion-btn" id="mp-potion" style="background:rgba(40,80,180,0.4);border-color:#3498db;font-size:12px">💧0</button>
+<button class="skill-btn potion-btn" id="hp-potion" style="background:rgba(200,50,50,0.4);border-color:#e74c3c;font-size:12px"><span id="hp-potion-label">🧪0</span><div class="cd-sweep" style="display:none"></div><div class="cd-overlay" style="display:none"></div></button>
+<button class="skill-btn potion-btn" id="mp-potion" style="background:rgba(40,80,180,0.4);border-color:#3498db;font-size:12px"><span id="mp-potion-label">💧0</span><div class="cd-sweep" style="display:none"></div><div class="cd-overlay" style="display:none"></div></button>
 <button class="skill-btn" id="target-btn" style="font-size:14px">🎯</button>
 </div>
 <div id="bottom-menu" style="position:absolute;bottom:15px;left:50%;transform:translateX(-50%);display:flex;gap:8px">
 <button id="menu-inv" style="padding:8px 16px;border-radius:20px;background:rgba(0,0,0,0.7);border:1px solid #555;color:#fff;font-size:13px;cursor:pointer">🎒 Inv</button>
 <button id="menu-char" style="padding:8px 16px;border-radius:20px;background:rgba(0,0,0,0.7);border:1px solid #555;color:#fff;font-size:13px;cursor:pointer">👤 Char</button>
 <button id="menu-skills" style="padding:8px 16px;border-radius:20px;background:rgba(0,0,0,0.7);border:1px solid #555;color:#fff;font-size:13px;cursor:pointer">⚡ Skills</button>
+<button id="menu-pickup">🧲</button>
 </div>
 <div id="inv-popup"><h3>🎒 Inventory <span style="color:#f0c040;font-size:10px" id="inv-gold"></span></h3>
 <div class="paperdoll" id="paperdoll" style="height:210px;width:130px">
@@ -159,8 +209,43 @@ canvas{display:block}
   <div class="pd-slot" style="top:142px;left:50%;transform:translateX(-50%)" data-slot="belt" title="Belt">⛓️</div>
   <div class="pd-slot" style="top:178px;left:50%;transform:translateX(-50%)" data-slot="boots" title="Boots">👢</div>
 </div>
-<div class="inv-grid" id="inv-grid"></div><button id="inv-close">Close</button></div>
+<div class="inv-grid" id="inv-grid"></div>
+<div style="display:flex;gap:4px;margin-top:8px">
+  <button onclick="sellJunk()" style="flex:1;padding:6px;background:rgba(200,50,50,0.35);border:1px solid #c0392b;border-radius:8px;color:#fff;font-size:11px;cursor:pointer">🗑️ Sell Junk</button>
+  <button onclick="sortInventory()" style="flex:1;padding:6px;background:rgba(255,255,255,0.08);border:1px solid #555;border-radius:8px;color:#fff;font-size:11px;cursor:pointer">↕️ Sort</button>
+  <button onclick="toggleLockSelected()" style="flex:1;padding:6px;background:rgba(255,200,50,0.25);border:1px solid #c08020;border-radius:8px;color:#fff;font-size:11px;cursor:pointer">🔒 Lock</button>
+</div>
+<div style="display:flex;gap:4px;margin-top:6px">
+  <div style="flex:1;text-align:center;font-size:8px;color:#aaa">Loadout 1<div><button onclick="saveLoadout(0)" style="font-size:10px">💾</button><button onclick="loadLoadout(0)" style="font-size:10px">📂</button></div></div>
+  <div style="flex:1;text-align:center;font-size:8px;color:#aaa">Loadout 2<div><button onclick="saveLoadout(1)" style="font-size:10px">💾</button><button onclick="loadLoadout(1)" style="font-size:10px">📂</button></div></div>
+  <div style="flex:1;text-align:center;font-size:8px;color:#aaa">Loadout 3<div><button onclick="saveLoadout(2)" style="font-size:10px">💾</button><button onclick="loadLoadout(2)" style="font-size:10px">📂</button></div></div>
+</div>
+<button id="inv-close">Close</button></div>
 <div id="npc-window"><h3 id="npc-title"></h3><div style="color:#f0c040;font-size:10px;margin-bottom:4px" id="npc-gold"></div><div class="npc-desc" id="npc-desc"></div><div id="npc-actions"></div><button class="npc-close" id="npc-close">Close</button></div>
+<div id="bot-settings-popup" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,30,0.95);border:2px solid #aaccff;border-radius:14px;padding:14px;z-index:26;display:none;min-width:260px;color:#fff;text-align:center">
+<h3 style="margin-bottom:10px;color:#aaccff">🤖 Autobot Settings</h3>
+<div style="margin-bottom:8px;font-size:11px">
+<label style="display:block;margin-bottom:4px">❤️ HP Potion at: <span id="bot-hp-pct-label">50%</span></label>
+<input type="range" id="bot-hp-pct" min="10" max="90" step="5" value="50" style="width:100%">
+</div>
+<div style="margin-bottom:8px;font-size:11px">
+<label style="display:block;margin-bottom:4px">💧 Mana Potion at: <span id="bot-mp-pct-label">50%</span></label>
+<input type="range" id="bot-mp-pct" min="10" max="90" step="5" value="50" style="width:100%">
+</div>
+<div style="margin-bottom:8px;font-size:11px;display:flex;align-items:center;justify-content:center;gap:6px">
+<label>🚶 Move to mobs:</label>
+<input type="checkbox" id="bot-move" checked style="width:18px;height:18px">
+</div>
+<div style="margin-bottom:8px;font-size:11px;display:flex;align-items:center;justify-content:center;gap:6px">
+<label>📦 Auto-pickup loot:</label>
+<input type="checkbox" id="bot-autopickup" checked style="width:18px;height:18px">
+</div>
+<div style="margin-bottom:12px;font-size:11px">
+<label style="display:block;margin-bottom:4px">📏 Move radius: <span id="bot-radius-label">12</span></label>
+<input type="range" id="bot-radius" min="4" max="30" step="1" value="12" style="width:100%">
+</div>
+<button id="bot-settings-close" style="width:100%;padding:8px;background:rgba(200,50,50,0.4);border:1px solid #c0392b;border-radius:8px;color:#f88;cursor:pointer;font-size:12px">Close</button>
+</div>
 <div id="char-popup" style="position:absolute;top:50%;left:10px;transform:translateY(-50%);background:rgba(10,10,30,0.95);border:2px solid #555;border-radius:14px;padding:14px;z-index:20;display:none;min-width:260px;color:#fff;font-size:12px;text-align:center">
 <h3 style="margin-bottom:8px;color:#f0c040">👤 Character</h3>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;text-align:left;margin-bottom:8px">
@@ -170,10 +255,10 @@ canvas{display:block}
 </div>
 <div style="color:#f0c040;margin-bottom:4px">Stat Points: <span id="cs-pts">0</span></div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
-<button class="stat-btn" data-stat="str">💪 STR <span id="cs-str">5</span> +</button>
-<button class="stat-btn" data-stat="dex">🏃 DEX <span id="cs-dex">5</span> +</button>
-<button class="stat-btn" data-stat="int">📖 INT <span id="cs-int">5</span> +</button>
-<button class="stat-btn" data-stat="hpStat">❤️ HP <span id="cs-hs">5</span> +</button>
+<button class="stat-btn" data-stat="str">💪 STR <span id="cs-str">5 + 0</span></button>
+<button class="stat-btn" data-stat="dex">🏃 DEX <span id="cs-dex">5 + 0</span></button>
+<button class="stat-btn" data-stat="int">📖 INT <span id="cs-int">5 + 0</span></button>
+<button class="stat-btn" data-stat="hpStat">❤️ HP <span id="cs-hs">5 + 0</span></button>
 </div>
 <p style="color:#aaa;font-size:9px;margin:6px 0 0">STR=War | DEX=Rog | INT=Mage/Pri | HP=All</p>
 <button id="char-close" style="width:100%;margin-top:8px;padding:8px;background:#c0392b;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:12px">Close</button>
@@ -189,11 +274,23 @@ canvas{display:block}
   <button id="upgrade-btn" onclick="doUpgrade()">⚒️ Upgrade</button>
   <button id="upgrade-close" onclick="closeUpgrade()">Close</button>
 </div>
+<div id="auction-popup">
+  <h3>🏛️ Auction House</h3>
+  <div style="color:#d4af37;font-size:9px;margin-bottom:6px">The grand market of the realm</div>
+  <div class="auction-tabs">
+    <button class="auction-tab-btn" id="auction-tab-buy" onclick="auctionTab('buy')">🛒 Buy</button>
+    <button class="auction-tab-btn" id="auction-tab-sell" onclick="auctionTab('sell')">💰 Sell</button>
+  </div>
+  <div id="auction-body"></div>
+  <button style="margin-top:10px;padding:8px 0;width:100%;background:rgba(200,50,50,0.4);color:#fff;border:1px solid #c0392b;border-radius:8px;cursor:pointer;font-size:12px" onclick="closeAuction()">Close</button>
+</div>
 <div id="stash-popup" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,30,0.97);border:2px solid #ddcc44;border-radius:14px;padding:14px;z-index:26;display:none;min-width:300px;color:#fff;text-align:center;max-height:75vh;overflow-y:auto">
   <h3 style="color:#ddcc44;font-size:15px;margin-bottom:8px">📦 Stash</h3>
   <div class="inv-grid" id="stash-grid"></div>
+  <div style="margin-top:10px;color:#ddcc44;font-size:10px;text-align:left;border-top:1px solid rgba(255,255,255,0.12);padding-top:8px">🎒 Your Inventory — tap an item to store it:</div>
+  <div class="inv-grid" id="stash-from-grid" style="margin-top:4px"></div>
   <div style="margin-top:10px;display:flex;gap:6px">
-    <button id="stash-inv-btn" style="flex:1;padding:10px;background:rgba(255,255,255,0.08);border:1px solid #555;border-radius:8px;color:#fff;font-size:12px;cursor:pointer">📥 Store from Inv</button>
+    <button onclick="sortStash()" style="flex:1;padding:10px;background:rgba(255,255,255,0.08);border:1px solid #555;border-radius:8px;color:#fff;font-size:12px;cursor:pointer">↕️ Sort</button>
     <button onclick="closeStash()" style="flex:1;padding:10px;background:rgba(200,50,50,0.4);border:1px solid #c0392b;border-radius:8px;color:#fff;font-size:12px;cursor:pointer">Close</button>
   </div>
 </div>
@@ -222,6 +319,7 @@ if(localStorage.getItem('arpg_save'))document.getElementById('continue-btn').sty
 <script src="js/state.js"></script>
 <script src="js/systems/hud.js"></script>
 <script src="js/systems/inventory.js"></script>
+<script src="js/systems/auction.js"></script>
 <script src="js/systems/skills.js"></script>
 <script src="js/systems/combat.js"></script>
 <script src="js/systems/companions.js"></script>

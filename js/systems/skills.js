@@ -18,7 +18,7 @@ function openSkillTree() {
   _pendingSkillId = -1;
   slotSelect.style.display = 'none';
 
-  // Render all 6 skills in the tree
+  // Render all skills in the tree (including the Lv.50 ultimate)
   for (var i = 0; i < PCLS.skills.length; i++) {
     var sk = PCLS.skills[i];
     var unlocked = P.lv >= sk.lvlReq;
@@ -28,9 +28,12 @@ function openSkillTree() {
     card.className = 'skill-card';
     if (!unlocked) card.className += ' locked';
     if (equipped) card.className += ' equipped';
+    if (sk.ultimate) card.style.borderColor = '#ffcc00';
 
     var slotLabel = '';
-    if (equipped) {
+    if (sk.ultimate) {
+      slotLabel = unlocked ? ' ⭐ Auto' : '';
+    } else if (equipped) {
       var slotIdx = P.skillSlots.indexOf(sk.id);
       slotLabel = ' [Slot ' + (slotIdx + 1) + ']';
     }
@@ -38,14 +41,15 @@ function openSkillTree() {
     card.innerHTML =
       '<div class="sk-icon">' + sk.icon + '</div>' +
       '<div class="sk-name">' + sk.name + slotLabel + '</div>' +
-      '<div class="sk-lvl">' + (unlocked ? '⚡ Lv.' + sk.lvlReq : '🔒 Lv.' + sk.lvlReq) + '</div>' +
+      '<div class="sk-lvl">' + (sk.ultimate ? (unlocked ? '⭐ ULTIMATE' : '🔒 ULTIMATE — Lv.' + sk.lvlReq) : (unlocked ? '⚡ Lv.' + sk.lvlReq : '🔒 Lv.' + sk.lvlReq)) + '</div>' +
       '<div class="sk-desc">' + sk.desc + '</div>' +
       '<div class="sk-stats">' +
         (sk.dmgMult ? (sk.dmgMult > 0 ? '⚔️' + sk.dmgMult.toFixed(1) + 'x ATK ' : (sk.dmgMult < 0 ? '💚' + Math.abs(sk.dmgMult).toFixed(1) + 'x ATK ' : '')) : '') +
         'CD:' + sk.cd + 's 💧' + sk.mana +
       '</div>';
 
-    if (unlocked) {
+    // Ultimates auto-unlock on their own button — no slot equipping needed
+    if (unlocked && !sk.ultimate) {
       card.onclick = (function(skillId) {
         return function() {
           _pendingSkillId = skillId;
@@ -102,8 +106,17 @@ function updateSkillButtons() {
   for (var i = 0; i < 3; i++) {
     var el = document.getElementById('sk' + i);
     if (!el) continue;
-    if (P.skills[i]) {
-      el.innerHTML = P.skills[i].icon + '<div class="cd-overlay" style="display:none"></div>';
+    if (!P.skills[i]) { el.innerHTML = ''; continue; }
+    var cd = P.cds[i] || 0;
+    if (cd > 0) {
+      // Show radial cooldown sweep + seconds remaining
+      el.innerHTML = P.skills[i].icon +
+        '<div class="cd-sweep" style="display:block"></div>' +
+        '<div class="cd-overlay" style="display:flex">' + Math.ceil(cd) + '</div>';
+    } else {
+      el.innerHTML = P.skills[i].icon +
+        '<div class="cd-sweep" style="display:none"></div>' +
+        '<div class="cd-overlay" style="display:none"></div>';
     }
   }
 }

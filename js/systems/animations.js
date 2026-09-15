@@ -22,6 +22,33 @@ function _easeOut(t) { return 1 - Math.pow(1 - t, 3); }
 function _easeInOut(t) { return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; }
 function _lerp(a, b, t) { return a + (b - a) * t; }
 
+// ── Collect arms + weapon meshes for a swing animation ──
+function _collectLimbs(obj) {
+  var limbs = [];
+  obj.traverse(function(child) {
+    if (!child.userData) return;
+    var part = child.userData._part;
+    var gear = child.userData._gear;
+    if (part === 'arm' || gear === 'weapon') {
+      limbs.push({
+        mesh: child,
+        ox: child.position.x, oy: child.position.y, oz: child.position.z,
+        rx: child.rotation.x, ry: child.rotation.y, rz: child.rotation.z
+      });
+    }
+  });
+  return limbs;
+}
+
+function _restoreLimbs(a) {
+  if (!a.limbs) return;
+  for (var i = 0; i < a.limbs.length; i++) {
+    var L = a.limbs[i];
+    L.mesh.position.set(L.ox, L.oy, L.oz);
+    L.mesh.rotation.set(L.rx, L.ry, L.rz);
+  }
+}
+
 // ── Trigger an animation ──
 function playAnim(obj, type, opts) {
   if (!obj) return;
@@ -43,9 +70,16 @@ function playAnim(obj, type, opts) {
     origX: obj.position.x,
     origY: obj.position.y,
     origZ: obj.position.z,
+    origRx: obj.rotation ? obj.rotation.x : 0,
     origScale: obj.scale ? obj.scale.clone() : new THREE.Vector3(1, 1, 1),
-    origColor: null
+    origColor: null,
+    limbs: null
   };
+
+  // Arms + weapon for swing animations (heroes & AI companions)
+  if (type === 'attack' || type === 'cast') {
+    a.limbs = _collectLimbs(obj);
+  }
 
   // Store original color if it's a mesh we can flash
   if (type === 'hit' || type === 'attack') {
@@ -141,15 +175,40 @@ function tickAnims(dt) {
   }
 }
 
-// ── Attack: white flash only (no position lunge — conflicts with game loop) ──
+// ── Attack: arm/weapon swing + lean + white flash ──
 function _tickAttack(a, progress, dt) {
   var obj = a.obj;
-  // Quick scale punch
-  var s = 1 + Math.sin(progress * Math.PI) * 0.1;
+  var hasLimbs = a.limbs && a.limbs.length > 0;
+
+  if (hasLimbs) {
+    // Swing curve: raise back (windup) → slam forward/down (strike) → recover
+    var swing;
+    if (progress < 0.3) swing = -1.15 * _easeOut(progress / 0.3);
+    else if (progress < 0.65) swing = -1.15 + 2.35 * _easeOut((progress - 0.3) / 0.35);
+    else swing = 1.2 * (1 - _easeOut((progress - 0.65) / 0.35));
+    for (var li = 0; li < a.limbs.length; li++) {
+      var L = a.limbs[li];
+      var isWeapon = L.mesh.userData && L.mesh.userData._gear === 'weapon';
+      if (isWeapon) {
+        L.mesh.rotation.x = L.rx + swing * 1.1;
+        L.mesh.rotation.z = L.rz + Math.sin(progress * Math.PI) * 0.55;
+      } else {
+        L.mesh.rotation.x = L.rx + swing;
+        L.mesh.position.y = L.oy + Math.max(0, Math.sin(progress * Math.PI)) * 0.16;
+      }
+    }
+    // Forward lean during the swing
+    obj.rotation.x = -Math.sin(progress * Math.PI) * 0.1;
+  }
+
+  // Scale punch (stronger for limbless mobs, subtle for heroes)
+  var punch = hasLimbs ? 0.05 : 0.1;
+  var s = 1 + Math.sin(progress * Math.PI) * punch;
   obj.scale.set(s, s, s);
+
   // White flash
   obj.traverse(function(child) {
-    if (child.material && child.material.emissive) {
+    if (child.material && child.material.emissiveIntensity !== undefined) {
       var flash = Math.max(0, 1 - progress * 3);
       child.material.emissive = new THREE.Color(_lerp(0, 0x666666, flash));
       child.material.emissiveIntensity = flash * 0.5;
@@ -157,15 +216,24 @@ function _tickAttack(a, progress, dt) {
   });
 }
 
-// ── Cast: body glow + upward pulse ──
+// ── Cast: raise arms up + body glow + upward pulse ──
 function _tickCast(a, progress, dt) {
   var obj = a.obj;
+  // Raise arms while channeling
+  if (a.limbs) {
+    var raise = -1.15 * Math.sin(progress * Math.PI);
+    for (var li = 0; li < a.limbs.length; li++) {
+      var L = a.limbs[li];
+      var isWeapon = L.mesh.userData && L.mesh.userData._gear === 'weapon';
+      L.mesh.rotation.x = L.rx + (isWeapon ? raise * 0.6 : raise);
+    }
+  }
   // Scale pulse
   var s = 1 + Math.sin(progress * Math.PI) * 0.15;
   obj.scale.set(s, s, s);
   // Glow
   obj.traverse(function(child) {
-    if (child.material && child.material.emissive) {
+    if (child.material && child.material.emissiveIntensity !== undefined) {
       child.material.emissive = new THREE.Color(a.data.clr || 0xffffff);
       child.material.emissiveIntensity = Math.sin(progress * Math.PI) * 0.6;
     }
@@ -217,8 +285,10 @@ function _finishAnim(a) {
   switch (a.type) {
     case 'attack':
       obj.scale.copy(a.origScale);
+      obj.rotation.x = a.origRx;
+      _restoreLimbs(a);
       obj.traverse(function(child) {
-        if (child.material) {
+        if (child.material && child.material.emissiveIntensity !== undefined) {
           child.material.emissive = new THREE.Color(0);
           child.material.emissiveIntensity = 0;
         }
@@ -227,8 +297,10 @@ function _finishAnim(a) {
     case 'cast':
       obj.scale.copy(a.origScale);
       obj.position.y = a.origY;
+      obj.rotation.x = a.origRx;
+      _restoreLimbs(a);
       obj.traverse(function(child) {
-        if (child.material) {
+        if (child.material && child.material.emissiveIntensity !== undefined) {
           child.material.emissive = new THREE.Color(0);
           child.material.emissiveIntensity = 0;
         }

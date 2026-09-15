@@ -3,6 +3,15 @@
 // All mutable game state lives here so it's easy to find and modify.
 // ========================================
 
+// ── Silence "Ignored attempt to cancel a non-cancelable event" warnings ──
+// (Many UI handlers call preventDefault() on touchend, which is not always cancelable.)
+(function() {
+  var orig = Event.prototype.preventDefault;
+  Event.prototype.preventDefault = function() {
+    if (this.cancelable) return orig.call(this);
+  };
+})();
+
 // ── Player ──
 let P = {
   go: null,          // THREE.Group reference
@@ -11,9 +20,12 @@ let P = {
   lv: 1, exp: 0, reqExp: 100,
   atk: 15, def: 5, spd: 7,
   skills: [], cds: [], skillSlots: [0, 1, 2],
+  ultimateSkill: null, ultimateCd: 0,
   map: 'town',
   str: 5, dex: 5, int: 5, hpStat: 5,
   statPts: 0,
+  critChance: 0.05, critMult: 2.0,
+  atkSpeed: 1.0, atkRange: 0, dmgTaken: 0, procRate: 1.0,
   dead: false
 };
 
@@ -27,13 +39,13 @@ let projectiles = [];
 let worldLoot = [];
 let mapData = null;
 let mapObs = { trees: [], portals: [], npcs: [] };
-const MAX_MOBS = 8;
+const MAX_MOBS = 24;
 
 // ── Boss & slot tracking ──
 let bossAlive = false;
 let bossTimer = 0;
 let _slotState = [];  // track which slots have active mobs
-let _slotCooldowns = []; // respawn cooldown per slot: { timer: 0, max: 0 }
+let _slotRespawns = []; // per-slot list of independent respawn timers (seconds)
 
 // ── Inventory & Economy ──
 const inv = Array(24).fill(null);
@@ -46,9 +58,19 @@ let gold = 100;
 let bankGold = 0;
 let hpPotions = 0;
 let mpPotions = 0;
-let _hpPotHeal = 0; // heal amount of current HP potion
-let _mpPotMana = 0; // mana amount of current MP potion
+let _hpPotHeal = 0; // flat heal amount of best owned HP potion
+let _mpPotMana = 0; // flat mana amount of best owned MP potion
+let _hpPotHealPct = 0; // % of Max HP restored by best owned HP potion
+let _mpPotManaPct = 0; // % of Max MP restored by best owned MP potion
 const stash = Array(28).fill(null);
+let loadouts = [null, null, null]; // 3 saved equipment presets (slot -> item uid)
+
+// Unique instance id for items so loadouts can move real items (no duplication)
+let _uidCounter = 0;
+function ensureUid(it) {
+  if (it && typeof it === 'object' && it._uid === undefined) it._uid = ++_uidCounter;
+  return it;
+}
 
 // ── Quests ──
 let quests = { active: null, completed: [], progress: {} };
@@ -63,12 +85,41 @@ let stealthBonus = false; // next attack gets bonus damage
 // ── Death recap ──
 let _lastHitBy = '';
 let _lastHitDmg = 0;
+let _sessionKills = 0;
+let _sessionStart = Date.now();
+
+// ── Screen shake (combat feel) ──
+let _shake = 0;
+
+// ── Hit-stop (brief freeze on big impacts) ──
+let _hitStop = 0;
+
+// ── Combo / kill streak ──
+let _combo = 0;
+let _comboTimer = 0;
+
+// ── Particle effects (explosions, gibs) ──
+let _fx = [];
+
+// ── Daily instance dungeon (Abyssal Crypt) ──
+const ABYSS_MIN_LEVEL = 15;
+const ABYSS_COOLDOWN_MS = 24 * 3600 * 1000;
+let _dailyAbyss = 0; // timestamp (ms) of last entry
+
+// ── Save format version (increment when schema changes) ──
+const SAVE_VERSION = 2;
 
 // ── Debuffs on player ──
 P.debuffs = [];
 
 // ── Autobot ──
 let botActive = false;
+let botHPThreshold = 0.5;   // use HP potion below 50%
+let botMPThreshold = 0.5;   // use MP potion below 50%
+let botCanMove = true;      // can the bot move toward mobs?
+let botMoveRadius = 12;     // max distance bot will travel from its anchor
+let autoPickup = true;      // auto-pickup loot on walk-over
+let _botAnchor = null;      // anchor position (set when bot starts)
 
 // ── NPC menu back-navigation ──
 let _lastNPC = null;
@@ -77,3 +128,6 @@ let _lastNPC = null;
 let _dmgDoneTotal = 0;
 let _dmgTakenTotal = 0;
 let _dmgLogTimer = 0;
+
+// ── Combat log panel (persistent scrollable feed) ──
+let combatLog = [];

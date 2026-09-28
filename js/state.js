@@ -19,7 +19,7 @@ let P = {
   mana: 80, mmana: 80,
   lv: 1, exp: 0, reqExp: 100,
   atk: 15, def: 5, spd: 7,
-  skills: [], cds: [], skillSlots: [0, 1, 2],
+  skills: [], cds: [], skillSlots: [0, 1, 2, 3, 4],
   ultimateSkill: null, ultimateCd: 0,
   map: 'town',
   str: 5, dex: 5, int: 5, hpStat: 5,
@@ -39,11 +39,11 @@ let projectiles = [];
 let worldLoot = [];
 let mapData = null;
 let mapObs = { trees: [], portals: [], npcs: [] };
-const MAX_MOBS = 24;
 
 // ── Boss & slot tracking ──
 let bossAlive = false;
 let bossTimer = 0;
+let bossSchedule = {};
 let _slotState = [];  // track which slots have active mobs
 let _slotRespawns = []; // per-slot list of independent respawn timers (seconds)
 
@@ -68,7 +68,10 @@ let loadouts = [null, null, null]; // 3 saved equipment presets (slot -> item ui
 // Unique instance id for items so loadouts can move real items (no duplication)
 let _uidCounter = 0;
 function ensureUid(it) {
-  if (it && typeof it === 'object' && it._uid === undefined) it._uid = ++_uidCounter;
+  if (it && typeof it === 'object') {
+    if (!Number.isSafeInteger(it._uid) || it._uid <= 0) it._uid = ++_uidCounter;
+    else _uidCounter = Math.max(_uidCounter, it._uid);
+  }
   return it;
 }
 
@@ -107,7 +110,7 @@ const ABYSS_COOLDOWN_MS = 24 * 3600 * 1000;
 let _dailyAbyss = 0; // timestamp (ms) of last entry
 
 // ── Save format version (increment when schema changes) ──
-const SAVE_VERSION = 2;
+const SAVE_VERSION = 3;
 
 // ── Debuffs on player ──
 P.debuffs = [];

@@ -1,10 +1,12 @@
 {
   "name": "Isometric ARPG",
   "short_name": "ARPG",
-  "description": "Mobile isometric action RPG with 4 classes, loot, and dungeons",
-  "start_url": "./index.html",
+  "description": "Offline action RPG with five classes and a persistent AI party",
+  "id": "./",
+  "scope": "./",
+  "start_url": "./",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "landscape",
   "background_color": "#0a0a1a",
   "theme_color": "#0a0a1a",
   "icons": [

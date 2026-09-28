@@ -4,20 +4,22 @@
 const MAPS = {
   town: {
     name: 'Town', sky: 0x8899cc, gnd: 0x8a7a5a, fogN: 15, fogF: 80,
+    spawn:[0,0.05,20], fountain:[-9,0,20],
+    buildings:[[-16,4,Math.PI/2],[-13,12,Math.PI/2],[16,2,-Math.PI/2],[-7,-16,0],[16,-22,0],[-19,-16,0]],
     mobs: null, slots: null, boss: null,
     npcs: [
-      { n:'Blacksmith', p:[5,0,8],  c:0xcc8844, t:'blacksmith', d:'Weapons & Armor (Common)' },
-      { n:'Quest Master',p:[-7,0,6],c:0x44ccaa, t:'quest',      d:'Accept and complete quests' },
-      { n:'Apothecary', p:[8,0,-4], c:0x88cc44, t:'potion',     d:'Potions & elixirs' },
-      { n:'Banker',     p:[-6,0,-5],c:0xddcc44, t:'bank',       d:'Store your gold' },
-      { n:'Anvil',      p:[3,0,-6], c:0xaaaaaa, t:'upgrade',    d:'Upgrade equipment here' },
-      { n:'Auction House', p:[0,0,-9], c:0xd4af37, t:'auction', d:'Buy and sell rare items' },
+      { n:'Blacksmith', p:[9,0,3],  c:0xe6a252, t:'blacksmith', d:'Weapons & Armor (Common)' },
+      { n:'Quest Master',p:[-5,0,10],c:0x55d2b2, t:'quest',      d:'Accept and complete quests' },
+      { n:'Apothecary', p:[-9,0,4], c:0x91dc70, t:'potion',     d:'Potions & elixirs' },
+      { n:'Banker',     p:[-7,0,-8],c:0xe9cf70, t:'bank',       d:'Store your gold' },
+      { n:'Runesmith',  p:[9,0,-3], c:0x96bcff, t:'upgrade',    d:'Upgrade equipment at the anvil' },
+      { n:'Auction House', p:[5,0,-11], c:0xd4af37, t:'auction', d:'Buy and sell rare items' },
       { n:'Test NPC',   p:[0,0,-14], c:0xff44ff, t:'test',      d:'Dev: grants gold, Lv.60 and full gear' }
     ],
     dummy: { n:'Training Dummy', pos:[0,0,0] },
     portals: [
-      { n:'Travel Gate', p:[0,0,12], dests:['forest','dungeon','volcano','ice_cavern','eslant','chaos'] },
-      { n:'Abyss Gate', p:[12,0,-11], dests:['abyss'], kind:'dungeon' }
+      { n:'Travel Gate', p:[0,0,15], dests:['forest','dungeon','moonfen','volcano','ice_cavern','eslant','chaos'] },
+      { n:'Abyss Gate', p:[16,0,-12], dests:['abyss'], kind:'dungeon' }
     ]
   },
 
@@ -32,7 +34,7 @@ const MAPS = {
       { n:'Boar',         shape:'beast',       hp:110, atk:15, def:5,  spd:4.5, exp:55,  c:0x886633, dc:0.25, diff:2 },
       { n:'Spider',       shape:'insect',      hp:90,  atk:14, def:4,  spd:3.8, exp:50,  c:0x445544, dc:0.22, diff:2 },
       { n:'Treant',       shape:'plant',       hp:150, atk:20, def:8,  spd:1.8, exp:90,  c:0x448844, dc:0.28, diff:2 },
-      { n:'Orc',          shape:'humanoid',    hp:180, atk:24, def:10, spd:2.5, exp:110, c:0x557744, dc:0.28, diff:3 },
+      { n:'Marauder',          shape:'humanoid',    hp:180, atk:24, def:10, spd:2.5, exp:110, c:0x557744, dc:0.28, diff:3 },
       { n:'Bear',         shape:'beast_large', hp:220, atk:28, def:12, spd:3.0, exp:130, c:0x664433, dc:0.30, diff:3 },
       { n:'Harpy',        shape:'bird',        hp:140, atk:22, def:7,  spd:5.5, exp:100, c:0x886644, dc:0.25, diff:3 },
       { n:'Dire Wolf',    shape:'beast_large', hp:300, atk:35, def:15, spd:4.0, exp:180, c:0x555555, dc:0.32, diff:4 },
@@ -43,12 +45,12 @@ const MAPS = {
       { p:[-33,0,-30], mobs:['Rat','Rat','Snake'],              count:4, rad:8 },
       { p:[0,0,-35],   mobs:['Goblin','Bandit','Wolf'],         count:4, rad:7 },
       { p:[33,0,-30],  mobs:['Spider','Boar','Wolf'],           count:4, rad:8 },
-      { p:[-33,0,30],  mobs:['Orc','Bear','Spider'],            count:4, rad:9 },
+      { p:[-33,0,30],  mobs:['Marauder','Bear','Spider'],            count:4, rad:9 },
       { p:[0,0,35],    mobs:['Dire Wolf','Harpy'],              count:4, rad:8 },
       { p:[33,0,30],   mobs:['Treant','Ogre','Thorn Beast'],    count:4, rad:10 }
     ],
-    boss: { n:'Ancient Treant', shape:'plant', hp:2200, atk:52, def:22, spd:1.7, exp:1200, c:0x338833, dc:1.2, diff:7, interval:420,
-            drops:[46,47,48,60,61,73,74,86,87] },
+    boss: { n:'Ancient Treant', shape:'plant', hp:2200, atk:52, def:22, spd:1.7, exp:1200, c:0x338833, dc:1.2, diff:7, interval:720,
+            drops:[1,4,7,10,13,16,19,22,25,37,38,67,80,89,92,95,96,99] },
     portals: [
       { n:'Travel Gate', p:[0,0,-12], dests:['town','dungeon','volcano','ice_cavern'] }
     ]
@@ -81,8 +83,8 @@ const MAPS = {
       { p:[0,0,35],    mobs:['Death Knight','Demon'],            count:4, rad:9 },
       { p:[33,0,30],   mobs:['Vampire','Dark Mage','Necromancer','Abomination'], count:4, rad:10 }
     ],
-    boss: { n:'Lich King', shape:'vampire', hp:4200, atk:85, def:38, spd:2.4, exp:2800, c:0x442288, dc:1.3, diff:9, interval:480,
-            drops:[46,47,48,60,61,73,74,86,87] },
+    boss: { n:'Lich King', shape:'vampire', hp:4200, atk:85, def:38, spd:2.4, exp:2800, c:0x442288, dc:1.3, diff:9, interval:900,
+            drops:[2,5,8,11,14,17,20,23,26,90,93,97] },
     portals: [
       { n:'Travel Gate', p:[0,0,-12], dests:['town','forest','volcano','ice_cavern'] }
     ]
@@ -114,8 +116,8 @@ const MAPS = {
       { p:[0,0,35],    mobs:['Phoenix','Demon Knight'],          count:4, rad:10 },
       { p:[33,0,30],   mobs:['Ash Wraith','Efreet','Balrog','Hell Dragon'], count:4, rad:12 }
     ],
-    boss: { n:'Inferno Dragon', shape:'reptile', hp:12000, atk:220, def:70, spd:3.5, exp:6000, c:0xff4400, dc:1.2, diff:13, interval:360, element:'fire',
-            drops:[46,47,48,60,61,73,74,86,87] },
+    boss: { n:'Inferno Dragon', shape:'reptile', hp:12000, atk:220, def:70, spd:3.5, exp:6000, c:0xff4400, dc:1.2, diff:13, interval:1200, element:'fire',
+            drops:[39,40,41,42,55,56,57,68,69,70,81,82,83,27] },
     portals: [
       { n:'Travel Gate', p:[0,0,-12], dests:['town','forest','dungeon','ice_cavern'] }
     ]
@@ -144,8 +146,8 @@ const MAPS = {
       { p:[0,0,35],    mobs:['Frost Giant','Glacial Drake'],      count:4, rad:10 },
       { p:[33,0,30],   mobs:['Ice Witch','Wendigo'],              count:4, rad:10 }
     ],
-    boss: { n:'Frost Wyrm', shape:'reptile', hp:9000, atk:200, def:65, spd:3.0, exp:4500, c:0x88ccff, dc:1.2, diff:12, interval:300, element:'ice',
-            drops:[46,47,48,60,61,73,74,86,87] },
+    boss: { n:'Frost Wyrm', shape:'reptile', hp:9000, atk:200, def:65, spd:3.0, exp:4500, c:0x88ccff, dc:1.2, diff:12, interval:1080, element:'ice',
+            drops:[39,55,56,68,70,81,14,17,20,23,26,90,93,97] },
     portals: [
       { n:'Travel Gate', p:[0,0,-12], dests:['town','forest','dungeon','volcano'] }
     ]
@@ -167,8 +169,8 @@ const MAPS = {
       { p:[-28,0,28],  mobs:['Void Specter','Bone Colossus'], count:3, rad:7 },
       { p:[28,0,28],   mobs:['Crypt Lord','Bone Colossus'],   count:3, rad:8 }
     ],
-    boss: { n:'Abyss Monarch', shape:'vampire', hp:5500, atk:85, def:40, spd:2.6, exp:2800, c:0x8822aa, dc:1.4, diff:9, interval:240,
-            drops:[46,47,48,60,61,73,74,86,87] },
+    boss: { n:'Abyss Monarch', shape:'vampire', hp:5500, atk:85, def:40, spd:2.6, exp:2800, c:0x8822aa, dc:1.4, diff:9, interval:1200,
+            drops:[2,5,8,11,14,17,20,23,26,90,93,97] },
     portals: [
       { n:'Exit Portal', p:[0,0,0], dests:['town'] }
     ]
@@ -178,7 +180,7 @@ const MAPS = {
     name: 'Eslant', sky: 0x554433, gnd: 0x9a8a5a, fogN: 16, fogF: 90, size: 200, spawn: [0, 0.05, 14],
     mobs: [
       { n:'Eslant Treant',     shape:'plant',      hp:2600, atk:150, def:48, spd:1.8, exp:1800, c:0x448844, dc:0.40, diff:8, element:'dark' },
-      { n:'Dark Orc',          shape:'humanoid',   hp:3000, atk:165, def:55, spd:2.6, exp:2100, c:0x557744, dc:0.42, diff:8, element:'dark' },
+      { n:'Wasteland Reaver',          shape:'humanoid',   hp:3000, atk:165, def:55, spd:2.6, exp:2100, c:0x557744, dc:0.42, diff:8, element:'dark' },
       { n:'Eslant Troll',      shape:'giant',      hp:3600, atk:180, def:60, spd:1.8, exp:2500, c:0x667755, dc:0.44, diff:9, element:'dark' },
       { n:'Sand Wyrm',         shape:'serpent',    hp:2800, atk:175, def:45, spd:4.0, exp:2300, c:0xaa9966, dc:0.42, diff:9, element:'dark' },
       { n:'Harpy Queen',       shape:'bird',       hp:2400, atk:170, def:40, spd:5.5, exp:2200, c:0x886644, dc:0.40, diff:9, element:'dark' },
@@ -192,9 +194,9 @@ const MAPS = {
     ],
     slots: [
       // North side
-      { p:[-60,0,-55], mobs:['Dark Orc','Eslant Treant'],         count:4, rad:14 },
+      { p:[-60,0,-55], mobs:['Wasteland Reaver','Eslant Treant'],         count:4, rad:14 },
       { p:[0,0,-60],   mobs:['Eslant Troll','Sand Wyrm'],         count:4, rad:14 },
-      { p:[60,0,-55],  mobs:['Harpy Queen','Dark Orc'],           count:4, rad:14 },
+      { p:[60,0,-55],  mobs:['Harpy Queen','Wasteland Reaver'],           count:4, rad:14 },
       // East side
       { p:[55,0,-60],  mobs:['Ancient Golem','Eslant Apostle'],   count:4, rad:14 },
       { p:[60,0,0],    mobs:['Eslant Executioner','Desert Wraith'], count:4, rad:14 },
@@ -208,14 +210,13 @@ const MAPS = {
       { p:[-60,0,0],   mobs:['Eslant Treant','Eslant Apostle'],   count:4, rad:14 },
       { p:[-55,0,-60], mobs:['Sand Wyrm','Harpy Queen'],          count:4, rad:14 }
     ],
-    boss: { n:'Eslant Overlord', shape:'giant', hp:20000, atk:320, def:120, spd:2.4, exp:12000, c:0x882222, dc:1.5, diff:14, interval:300, element:'dark',
-            drops:[46,47,48,60,61,73,74,86,87] },
+    boss: { n:'Eslant Overlord', shape:'giant', hp:20000, atk:320, def:120, spd:2.4, exp:12000, c:0x882222, dc:1.5, diff:14, interval:1500, element:'dark',
+            drops:[43,44,58,59,71,72,84,85,105,106,107,108,109,110,111,112,113,114,115,116,117] },
     npcs: [
       { n:'Blacksmith', p:[8,0,8],  c:0xcc8844, t:'blacksmith', d:'Weapons & Armor (Common)' },
       { n:'Apothecary', p:[-8,0,8], c:0x88cc44, t:'potion',     d:'Potions & elixirs' },
       { n:'Banker',     p:[-8,0,-8],c:0xddcc44, t:'bank',       d:'Store your gold' },
       { n:'Anvil',      p:[8,0,-8], c:0xaaaaaa, t:'upgrade',    d:'Upgrade equipment here' },
-      { n:'Auction House', p:[0,0,12], c:0xd4af37, t:'auction', d:'Buy and sell rare items' }
     ],
     portals: [
       { n:'Travel Gate', p:[0,0,-10], dests:['town','volcano'] }
@@ -242,10 +243,50 @@ const MAPS = {
       { p:[0,0,-30],   mobs:['Chaos Knight','Chaos Golem'],   count:3, rad:8 },
       { p:[0,0,30],    mobs:['Void Dragon','Chaos Wraith'],   count:3, rad:9 }
     ],
-    boss: { n:'Chaos Titan', shape:'giant', hp:35000, atk:420, def:150, spd:2.2, exp:25000, c:0x881177, dc:1.6, diff:16, interval:240, element:'dark',
-            drops:[46,47,48,60,61,73,74,86,87,105,106,107,108,109] },
+    boss: { n:'Chaos Titan', shape:'giant', hp:35000, atk:420, def:150, spd:2.2, exp:25000, c:0x881177, dc:1.6, diff:16, interval:1800, uniqueLoot:true, element:'dark',
+            drops:[46,47,48,60,61,73,74,86,87,118,119,120,121,122,123] },
     portals: [
       { n:'Exit Portal', p:[0,0,0], dests:['town'] }
     ]
+  },
+
+  moonfen: {
+    name:'Moonfen Sanctuary', size:100, sky:0x203842, gnd:0x263e3c, fogN:20, fogF:85,
+    spawn:[0,.05,-17],
+    mobs:[
+      {n:'Mossback Toad',shape:'beast',diff:1,spd:2.2,c:0x719367,dc:.28},
+      {n:'Lantern Wisp',shape:'spirit',diff:2,spd:3.2,c:0x72c7b6,dc:.28,role:'caster',element:'lightning'},
+      {n:'Bog Basilisk',shape:'reptile',diff:3,spd:3,c:0x598f80,dc:.3,element:'poison'},
+      {n:'Fen Stalker',shape:'beast',diff:4,spd:4.2,c:0x7c8f9e,dc:.3},
+      {n:'Rootbound Guardian',shape:'plant',diff:5,spd:1.8,c:0x638477,dc:.34},
+      {n:'Spore Witch',shape:'humanoid',diff:6,spd:2.6,c:0x977daa,dc:.32,role:'caster',element:'poison'},
+      {n:'Moonwing Moth',shape:'bird',diff:7,spd:3.8,c:0xc1bdde,dc:.34,role:'ranged'},
+      {n:'Drowned Sentinel',shape:'humanoid',diff:8,spd:2.5,c:0x67888d,dc:.36}
+    ],
+    slots:[
+      {p:[-30,0,-29],mobs:['Mossback Toad','Lantern Wisp'],count:4,rad:7},
+      {p:[29,0,-29],mobs:['Bog Basilisk','Mossback Toad'],count:4,rad:7},
+      {p:[-32,0,0],mobs:['Fen Stalker','Rootbound Guardian'],count:4,rad:7},
+      {p:[32,0,0],mobs:['Spore Witch','Lantern Wisp'],count:4,rad:7},
+      {p:[-27,0,29],mobs:['Moonwing Moth','Rootbound Guardian'],count:4,rad:7},
+      {p:[27,0,29],mobs:['Drowned Sentinel','Spore Witch'],count:4,rad:7}
+    ],
+    boss:{n:'Aurelith, the Moon Stag',shape:'beast_large',diff:9,spd:2.6,c:0xa4c7b5,dc:1.3,interval:900,
+      drops:[130,131,132,133,134,135,136,137,138,139]},
+    portals:[{n:'Moon Arch',p:[0,0,-12],dests:['town','dungeon','ice_cavern']}]
   }
 };
+
+// Hunting camps occupy side routes as well as the outer ring. Keep the travel
+// corridors and Eslant's service square clear; terrain uses these footprints.
+for(const key of ['forest','dungeon','volcano','ice_cavern','abyss','chaos','moonfen']){
+  const map=MAPS[key],original=map.slots.slice();
+  const points=key==='moonfen'?[[-14,15],[14,15],[-15,-34],[15,-34]]:[[-30,0],[30,0],[-15,12],[15,12]];
+  points.forEach((p,i)=>map.slots.push({p:[p[0],0,p[1]],mobs:original[i%original.length].mobs.slice(),count:6,rad:7}));
+  map.slots.forEach(s=>{s.count=6;s.respawn=key==='chaos'?20:key==='abyss'?18:16;});
+}
+{
+  const map=MAPS.eslant,original=map.slots.slice();
+  const points=[[-72,-65],[0,-76],[72,-65],[76,0],[72,65],[0,76],[-72,65],[-76,0],[-40,-40],[0,-40],[40,-40],[40,0],[40,40],[0,40],[-40,40],[-40,0]];
+  map.slots=points.map((p,i)=>({p:[p[0],0,p[1]],mobs:original[i%original.length].mobs.slice(),count:6,rad:10,respawn:18}));
+}

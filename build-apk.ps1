@@ -1,47 +1,56 @@
-# APK Builder Script
-# This wraps the Isometric ARPG PWA into an Android APK using PWABuilder CLI
-
-$ErrorActionPreference = "Stop"
-
-# Setup Node.js path
-$nodeRoot = "C:\Users\gokse\AppData\Local\nodejs\node-v20.18.0-win-x64"
-$env:Path = "$nodeRoot;$env:Path"
-
-# Project paths
-$projectDir = "c:\Users\gokse\Desktop\IsometricGame"
-$buildDir = "$env:TEMP\arpg-build"
-
-Write-Host "=== Isometric ARPG - APK Builder ===" -ForegroundColor Cyan
-
-# Step 1: Copy project to build directory
-Write-Host "[1/4] Preparing project files..."
-Remove-Item $buildDir -Recurse -Force -ErrorAction SilentlyContinue
-Copy-Item $projectDir $buildDir -Recurse
-
-# Step 2: Install PWABuilder CLI locally
-Write-Host "[2/4] Installing PWABuilder CLI..."
-cd $buildDir
-npm init -y | Out-Null
-npm install @pwabuilder/cli --save 2>&1 | Select-Object -Last 3
-
-# Step 3: Generate Android package
-Write-Host "[3/4] Generating Android APK..."
-$manifestUrl = "file:///$($buildDir -replace '\\','/')/index.html"
-Write-Host "  Source: $manifestUrl"
-
-# Use npx to run pwabuilder
-$npxPath = "$nodeRoot\npx.cmd"
-& $npxPath pwabuilder --android --manifestUrl "$buildDir/index.html" --output "$buildDir\output" 2>&1
-
-# Step 4: Copy APK to desktop
-Write-Host "[4/4] Copying APK to desktop..."
-$apk = Get-ChildItem "$buildDir\output" -Recurse -Filter "*.apk" | Select-Object -First 1
-if ($apk) {
-    Copy-Item $apk.FullName "$projectDir\IsometricARPG.apk" -Force
-    Write-Host ""
-    Write-Host "=== APK CREATED ===" -ForegroundColor Green
-    Write-Host "Location: $projectDir\IsometricARPG.apk" -ForegroundColor Green
-    Write-Host "Size: $([math]::Round($apk.Length/1MB, 2)) MB" -ForegroundColor Green
-} else {
-    Write-Host "APK generation failed. Check output above for errors." -ForegroundColor Red
+param(
+    [string]$OutputDirectory = (Split-Path -Parent $PSScriptRoot),
+    [string]$JavaHome = $env:JAVA_HOME,
+    [string]$AndroidSdk = $env:ANDROID_HOME
+)
+$ErrorActionPreference = 'Stop'
+$projectDir = $PSScriptRoot
+$mobileDir = Join-Path $projectDir 'mobile'
+if (!$JavaHome -or !(Test-Path -LiteralPath (Join-Path $JavaHome 'bin/java.exe'))) {
+    $jdk = Get-ChildItem -LiteralPath (Join-Path $projectDir '.android-toolchain') -Directory -Filter 'jdk-*' -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'bin/java.exe') } | Select-Object -First 1
+    if (!$jdk) { throw 'JDK 21 is required. Set JAVA_HOME or pass -JavaHome.' }
+    $JavaHome = $jdk.FullName
 }
+if (!$AndroidSdk) { $AndroidSdk = Join-Path $env:LOCALAPPDATA 'Android/Sdk' }
+if (!(Test-Path -LiteralPath $AndroidSdk)) { throw 'Android SDK missing. Pass -AndroidSdk.' }
+$node = (Get-Command node.exe -ErrorAction SilentlyContinue).Source
+if (!$node) { $node = 'C:/Program Files/nodejs/node.exe' }
+$env:JAVA_HOME = $JavaHome
+$env:ANDROID_HOME = $AndroidSdk
+$env:ANDROID_SDK_ROOT = $AndroidSdk
+$env:Path = (Join-Path $JavaHome 'bin') + ';' + (Split-Path -Parent $node) + ';' + $env:Path
+$env:CI = 'true'
+function Check-Exit([string]$Stage) { if ($LASTEXITCODE -ne 0) { throw "$Stage failed (exit $LASTEXITCODE)." } }
+Push-Location $projectDir
+try {
+    if (!(Test-Path -LiteralPath 'mobile/node_modules/@capacitor/cli/bin/capacitor')) { throw 'Run npm ci in mobile first.' }
+    & $node scripts/build-web.cjs
+    Check-Exit 'Web build'
+    Push-Location $mobileDir
+    try { & $node node_modules/@capacitor/cli/bin/capacitor sync android; Check-Exit 'Android asset sync' } finally { Pop-Location }
+    Push-Location (Join-Path $mobileDir 'android')
+    try { & ./gradlew.bat --no-daemon assembleDebug; Check-Exit 'Android compilation' } finally { Pop-Location }
+    $sourceApk = Join-Path $mobileDir 'android/app/build/outputs/apk/debug/app-debug.apk'
+    & $node scripts/verify-apk.cjs $sourceApk
+    Check-Exit 'Bundled web asset verification'
+    $buildTools = Get-ChildItem -LiteralPath (Join-Path $AndroidSdk 'build-tools') -Directory | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'lib/apksigner.jar') } | Sort-Object Name -Descending | Select-Object -First 1
+    if (!$buildTools) { throw 'Android APK signing verifier missing.' }
+    & (Join-Path $JavaHome 'bin/java.exe') -jar (Join-Path $buildTools.FullName 'lib/apksigner.jar') verify $sourceApk
+    Check-Exit 'APK signature verification'
+    $previousApk = Join-Path $projectDir 'IsometricARPG.apk'
+    if (Test-Path -LiteralPath $previousApk) {
+        $legacyDir = Join-Path $projectDir 'dist/apk'
+        New-Item -ItemType Directory -Force -Path $legacyDir | Out-Null
+        $legacyCopy = Join-Path $legacyDir 'IsometricARPG-previous.apk'
+        if (!(Test-Path -LiteralPath $legacyCopy)) { Copy-Item -LiteralPath $previousApk -Destination $legacyCopy }
+    }
+    Copy-Item -LiteralPath $sourceApk -Destination $previousApk -Force
+    $version = (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).version
+    New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
+    $destination = Join-Path $OutputDirectory "IsometricARPG-$version.apk"
+    Copy-Item -LiteralPath $sourceApk -Destination $destination -Force
+    $hash = (Get-FileHash -LiteralPath $destination -Algorithm SHA256).Hash.ToLower()
+    "$hash  IsometricARPG-$version.apk" | Set-Content -LiteralPath ("$destination.sha256") -Encoding ascii
+    Write-Output "APK ready: $destination"
+    Write-Output "SHA-256: $hash"
+} finally { Pop-Location }

@@ -91,9 +91,9 @@ const QUESTS = [
     prereq: 10, map: 'eslant'
   },
   {
-    id: 12, n: 'Dark Orc Purge', npc: 'Quest Master',
-    desc: 'Kill 5 Dark Orcs roaming the wastes of Eslant.',
-    obj: { type: 'kill', mob: 'Dark Orc', count: 5 },
+    id: 12, n: 'Wasteland Reaver Purge', npc: 'Quest Master',
+    desc: 'Kill 5 Wasteland Reavers roaming the wastes of Eslant.',
+    obj: { type: 'kill', mob: 'Wasteland Reaver', count: 5 },
     reward: { gold: 2000, exp: 3000, item: 113 }, // Eslant Helm
     prereq: 11, map: 'eslant'
   },
@@ -161,6 +161,8 @@ const QUESTS = [
 
 // ── Quest state helpers ──
 function acceptQuest(q) {
+  if(!q || quests.active!==null || quests.completed.includes(q.id))return;
+  markSaveDirty();
   quests.active = q.id;
   if (q.obj.type === 'reach') {
     quests.progress = { count: 0, needed: 1, dist: 999 };
@@ -171,6 +173,7 @@ function acceptQuest(q) {
 }
 
 function questProgress(mobName) {
+  mobName=mobName.replace(/^(Golden|Albino) /,'');
   if (quests.active === null) return;
   var q = QUESTS.find(function(x) { return x.id === quests.active; });
   if (!q || q.obj.type !== 'kill' || q.obj.mob !== mobName) return;
@@ -206,19 +209,16 @@ function questTalk(npcName) {
 }
 
 function completeQuest(q) {
-  quests.completed.push(q.id);
-  quests.active = null;
-  quests.progress = {};
-  gold += q.reward.gold;
-  P.exp += q.reward.exp;
-  addLog('✅ Quest complete: ' + q.n + '! +' + q.reward.gold + 'g +' + q.reward.exp + 'XP');
-  while (P.exp >= P.reqExp) lvUp();
-  if (q.reward.item) {
-    var it = ITEMS.find(function(x) { return x.id === q.reward.item; });
-    if (it) addInv(it);
+  if(quests.completed.includes(q.id))return;
+  quests.completed.push(q.id); quests.active=null; quests.progress={};
+  gold+=q.reward.gold; grantXP(P,q.reward.exp);
+  guildProgress.contracts++; guildProgress.reputation+=10;
+  if(q.reward.item!==undefined) {
+    var it=ITEM_BY_ID[q.reward.item];
+    if(it)offerQuestReward(q,it);
   }
-  updateHUD();
-  autoSave();
+  addLog('Contract complete: '+q.n+'! +'+q.reward.gold+'g, +'+q.reward.exp+' XP.');
+  updateHUD(); markSaveDirty();
 }
 
 function getActiveQuest() {
@@ -240,3 +240,16 @@ function checkReachQuest() {
   quests.progress.dist = Math.round(dist);
   if (dist <= q.obj.radius) completeQuest(q);
 }
+
+// Regional paths unlock independently, in level order. Quest IDs stay stable for old saves.
+QUESTS.find(q=>q.id===8).prereq=3;
+QUESTS.find(q=>q.id===4).prereq=10;
+QUESTS.find(q=>q.id===11).prereq=6;
+QUESTS.find(q=>q.id===20).prereq=2;
+
+
+QUESTS.push(
+ {id:21,n:'Lights in the Reeds',npc:'Quest Master',desc:'Banish 6 Lantern Wisps in Moonfen Sanctuary.',obj:{type:'kill',mob:'Lantern Wisp',count:6},reward:{gold:550,exp:0,item:28},prereq:null,map:'moonfen'},
+ {id:22,n:'The Rootbound Watch',npc:'Quest Master',desc:'Defeat 4 Rootbound Guardians to reopen the moonlit paths.',obj:{type:'kill',mob:'Rootbound Guardian',count:4},reward:{gold:700,exp:0,item:135},prereq:21,map:'moonfen'},
+ {id:23,n:'Crown of the Fen',npc:'Quest Master',desc:'Defeat Aurelith, the Moon Stag, guardian of the flooded sanctuary.',obj:{type:'kill',mob:'Aurelith, the Moon Stag',count:1},reward:{gold:1400,exp:0,item:130},prereq:22,map:'moonfen'}
+);

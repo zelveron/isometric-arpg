@@ -1,326 +1,114 @@
-// ========================================
-// ANIMATION SYSTEM
-// Procedural animations for player & mobs (no rigged models needed).
-//
-// playAnim(obj, type, opts) — trigger an animation on a THREE.Group
-// tickAnims(dt)            — call each frame to advance all animations
-//
-// Animation types:
-//   'idle'    — gentle floating bob (loops forever)
-//   'run'     — faster bob + lean in movement direction
-//   'attack'  — forward lunge + white flash
-//   'cast'    — body glow + upward pulse
-//   'hit'     — red flash + knockback
-//   'die'     — shrink, fade, fall over
-// ========================================
-
-// Store active animations keyed by object id
-var _anims = {};
-
-// ── Easing helpers ──
-function _easeOut(t) { return 1 - Math.pow(1 - t, 3); }
-function _easeInOut(t) { return t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t; }
-function _lerp(a, b, t) { return a + (b - a) * t; }
-
-// ── Collect arms + weapon meshes for a swing animation ──
-function _collectLimbs(obj) {
-  var limbs = [];
-  obj.traverse(function(child) {
-    if (!child.userData) return;
-    var part = child.userData._part;
-    var gear = child.userData._gear;
-    if (part === 'arm' || gear === 'weapon') {
-      limbs.push({
-        mesh: child,
-        ox: child.position.x, oy: child.position.y, oz: child.position.z,
-        rx: child.rotation.x, ry: child.rotation.y, rz: child.rotation.z
-      });
-    }
-  });
-  return limbs;
+// Joint animation is visual-only: collision positions remain on the ground.
+var _anims={};
+function _easeOut(t){return 1-Math.pow(1-t,3);}
+function _easeInOut(t){return t<.5?2*t*t:-1+(4-2*t)*t;}
+function _lerp(a,b,t){return a+(b-a)*t;}
+function rememberActorMaterials(obj) {
+  const seen=new Set(),states=[];
+  obj.traverse(o=>{const m=o.material;if(!o.isMesh||!m||!m.color||seen.has(m))return;seen.add(m);
+    states.push({material:m,color:m.color.clone(),emissive:m.emissive&&m.emissive.clone(),intensity:m.emissiveIntensity,opacity:m.opacity,transparent:m.transparent});});
+  obj.userData.materialStates=states;return states;
 }
-
+function restoreActorMaterials(obj) {
+  (obj.userData.materialStates||[]).forEach(s=>{s.material.color.copy(s.color);if(s.emissive){s.material.emissive.copy(s.emissive);s.material.emissiveIntensity=s.intensity;}s.material.opacity=s.opacity;s.material.transparent=s.transparent;});
+}
 function _restoreLimbs(a) {
-  if (!a.limbs) return;
-  for (var i = 0; i < a.limbs.length; i++) {
-    var L = a.limbs[i];
-    L.mesh.position.set(L.ox, L.oy, L.oz);
-    L.mesh.rotation.set(L.rx, L.ry, L.rz);
-  }
+  const rig=a.obj&&a.obj.userData.rig;if(!rig)return;
+  rig.arms.forEach(arm=>arm.rotation.set(0,0,0));rig.torso.rotation.set(0,0,0);rig.body.rotation.set(0,0,0);
+  rig.body.position.x=0;rig.body.position.z=0;
 }
-
-// ── Trigger an animation ──
-function playAnim(obj, type, opts) {
-  if (!obj) return;
-  opts = opts || {};
-  var id = obj.uuid || (obj.id || Math.random());
-
-  // Don't overwrite an active attack/cast with same type on same object
-  var existing = _anims[id];
-  if (existing && (existing.type === 'attack' || existing.type === 'cast') && existing.type === type && existing.t < existing.dur) {
-    return;
+function playAnim(obj,type,opts={}) {
+  if(!obj)return;
+  if(!obj.userData.materialStates)rememberActorMaterials(obj);
+  if(type==='hit'){
+    obj.userData.hitFlash=.16;
+    const direction=(opts.direction||new THREE.Vector3(0,0,-1)).clone().applyAxisAngle(new THREE.Vector3(0,1,0),-obj.rotation.y).normalize();
+    obj.userData.hitReaction={left:.23,duration:.23,direction,strength:opts.strength||1};return;
   }
-
-  var a = {
-    obj: obj,
-    type: type,
-    t: 0,
-    dur: opts.dur || 0.4,
-    data: opts,
-    origX: obj.position.x,
-    origY: obj.position.y,
-    origZ: obj.position.z,
-    origRx: obj.rotation ? obj.rotation.x : 0,
-    origScale: obj.scale ? obj.scale.clone() : new THREE.Vector3(1, 1, 1),
-    origColor: null,
-    limbs: null
-  };
-
-  // Arms + weapon for swing animations (heroes & AI companions)
-  if (type === 'attack' || type === 'cast') {
-    a.limbs = _collectLimbs(obj);
-  }
-
-  // Store original color if it's a mesh we can flash
-  if (type === 'hit' || type === 'attack') {
-    obj.traverse(function(child) {
-      if (child.material && child.material.color && !a.origColor) {
-        a.origColor = child.material.color.clone();
-      }
-    });
-  }
-
-  _anims[id] = a;
+  const existing=_anims[obj.uuid];
+  if(existing&&existing.type===type&&existing.t<existing.dur&&type!=='die')return;
+  if(existing)_finishAnim(existing);
+  _anims[obj.uuid]={obj,type,t:0,dur:opts.dur||.4,data:opts,origY:obj.position.y,
+    origRx:obj.rotation.x,origScale:obj.scale.clone(),swing:(obj.userData.swingCounter=(obj.userData.swingCounter||0)+1)%2};
 }
-
-// ── Tick all animations (call from game loop) ──
-function tickAnims(dt) {
-  // Player idle/run bob (skip if a scripted animation is active on player)
-  if (P.go) {
-    var playerHasAnim = _anims[P.go.uuid] && (_anims[P.go.uuid].type === 'attack' || _anims[P.go.uuid].type === 'cast');
-    if (!playerHasAnim) {
-    var isMoving = false;
-    if (window._moving) isMoving = true;
-    if (!P.go.userData._lastPos) P.go.userData._lastPos = P.go.position.clone();
-
-    var dx = P.go.position.x - P.go.userData._lastPos.x;
-    var dz = P.go.position.z - P.go.userData._lastPos.z;
-    var moved = Math.sqrt(dx * dx + dz * dz);
-
-    if (moved > 0.005) {
-      // Run animation: bob up/down faster
-      P.go.userData._bobTimer = (P.go.userData._bobTimer || 0) + dt * 12;
-      P.go.position.y = 0.05 + Math.sin(P.go.userData._bobTimer) * 0.15;
-      // Slight lean in movement direction
-      var leanAngle = Math.atan2(dx, dz);
-      P.go.rotation.z = Math.sin(P.go.userData._bobTimer) * 0.15 * (Math.cos(leanAngle));
-      P.go.rotation.x = Math.sin(P.go.userData._bobTimer) * 0.1 * (Math.sin(leanAngle));
-      window._moving = true;
+function poseHero(obj,dt,alive=true) {
+  const rig=obj.userData.rig;if(!rig)return;
+  const previous=obj.userData.lastVisualPosition||obj.position.clone();
+  const distance=Math.hypot(obj.position.x-previous.x,obj.position.z-previous.z);
+  obj.userData.lastVisualPosition=obj.position.clone();
+  const moving=alive&&distance>.003&&distance<3,speed=Math.min(1,distance/Math.max(.001,dt)/5);
+  obj.userData.gait=(obj.userData.gait||0)+(moving?dt*(8+speed*4):dt*2);
+  const gait=obj.userData.gait,blend=obj.userData.runBlend=_lerp(obj.userData.runBlend||0,moving?1:0,Math.min(1,dt*12));
+  rig.body.position.y=alive?(Math.abs(Math.sin(gait))*.055*blend+Math.sin(gameTime*2+obj.id)*.012*(1-blend)):0;
+  rig.body.position.x=0;rig.body.position.z=0;rig.head.rotation.x=0;
+  rig.body.rotation.x=.12*blend;rig.body.rotation.z=Math.cos(gait)*.025*blend;
+  rig.torso.rotation.set(0,Math.cos(gait)*.07*blend,0);
+  rig.legs.forEach((leg,i)=>{const stride=Math.sin(gait+i*Math.PI);leg.rotation.x=stride*.65*blend;rig.knees[i].rotation.x=Math.max(0,-stride)*.7*blend;});
+  rig.arms.forEach((arm,i)=>arm.rotation.set(-Math.sin(gait+i*Math.PI)*.48*blend-.07,0,(i===0?.08:-.08)));
+  rig.cape.rotation.x=.17+blend*.38+Math.sin(gait*.9)*.09;rig.cape.rotation.z=Math.sin(gait*.65)*.04;
+  if(!alive){rig.body.rotation.x=-.65;rig.body.position.y=-.4;rig.arms.forEach(arm=>arm.rotation.x=-.5);}
+  tickEquipmentArt(obj,dt);
+}
+function poseAction(a,t) {
+  const obj=a.obj,rig=obj.userData.rig,s=Math.sin(t*Math.PI);
+  if(a.type==='spawn'){obj.scale.copy(a.origScale).multiplyScalar(_easeOut(t));return;}
+  if(a.type==='die'){obj.scale.copy(a.origScale).multiplyScalar(1-t);obj.rotation.x=a.origRx+t*Math.PI*.45;return;}
+  if(obj.userData.monsterRig){poseMonsterAction(a,t);return;}
+  if(!rig){obj.scale.copy(a.origScale).multiplyScalar(1+s*(a.type==='attack'?.07:.035));return;}
+  if(a.type==='attack') {
+    if(obj.userData.cls==='archer'){
+      rig.arms[0].rotation.x=-1.25;rig.arms[0].rotation.y=.4;
+      rig.arms[1].rotation.x=-.9;rig.arms[1].rotation.y=-.7*s;rig.torso.rotation.y=-.3;
+    } else if(obj.userData.cls==='assassin') {
+      const phase=t<.31?t/.31:1-_easeOut((t-.31)/.69),side=a.swing?1:-1,lead=a.swing?1:0,other=1-lead;
+      rig.arms[lead].rotation.set(-.35-phase*1.65,side*(.3-phase*.95),side*(.18-phase*.85));
+      rig.arms[other].rotation.set(-.4-phase*.6,-side*.35,-side*(.2+phase*.3));
+      rig.torso.rotation.y=side*(phase*.55-.12);rig.body.rotation.x=.12+phase*.18;
+      rig.body.position.z=phase*.42;rig.body.position.y-=phase*.08;
     } else {
-      // Idle animation: gentle float
-      P.go.userData._bobTimer = (P.go.userData._bobTimer || 0) + dt * 3;
-      P.go.position.y = 0.05 + Math.sin(P.go.userData._bobTimer) * 0.06;
-      P.go.rotation.z += (0 - P.go.rotation.z) * 5 * dt;
-      P.go.rotation.x += (0 - P.go.rotation.x) * 5 * dt;
-      window._moving = false;
+      const swing=t<.28?-1.3*_easeOut(t/.28):t<.66?-1.3+2.5*_easeOut((t-.28)/.38):1.2*(1-_easeOut((t-.66)/.34));
+      rig.arms[1].rotation.x=swing;rig.arms[1].rotation.z=-.2+s*(a.swing?-.65:.5);
+      rig.arms[0].rotation.x=swing*(obj.userData.cls==='assassin'?.85:.25);
+      rig.torso.rotation.y=s*(a.swing?-.22:.22);rig.body.rotation.x+=s*.12;
     }
-    P.go.userData._lastPos = P.go.position.clone();
-    } // end playerHasAnim check
-  }
-
-  // Process scripted animations
-  var toRemove = [];
-  for (var id in _anims) {
-    var a = _anims[id];
-    a.t += dt;
-    var progress = Math.min(1, a.t / a.dur);
-
-    switch (a.type) {
-      case 'attack':
-        _tickAttack(a, progress);
-        break;
-      case 'cast':
-        _tickCast(a, progress);
-        break;
-      case 'hit':
-        _tickHit(a, progress);
-        break;
-      case 'die':
-        _tickDie(a, progress);
-        break;
-      case 'spawn':
-        _tickSpawn(a, progress);
-        break;
-    }
-
-    if (progress >= 1) {
-      _finishAnim(a);
-      toRemove.push(id);
-    }
-  }
-  for (var i = 0; i < toRemove.length; i++) delete _anims[toRemove[i]];
-
-  // Mob idle bob
-  if (mobs) {
-    for (var j = 0; j < mobs.length; j++) {
-      var m = mobs[j];
-      if (!m.alive || !m.go) continue;
-      m.go.userData._bobTimer = (m.go.userData._bobTimer || Math.random() * 100) + dt * 2.5;
-      if (!_anims[m.go.uuid]) {
-        var baseY = m.go.userData._baseY;
-        if (baseY === undefined) { baseY = m.go.position.y; m.go.userData._baseY = baseY; }
-        m.go.position.y = baseY + Math.sin(m.go.userData._bobTimer) * 0.04;
-      }
-    }
+  } else if(a.type==='cast'){
+    rig.arms[0].rotation.x=-1.45*s-.12;rig.arms[1].rotation.x=-1.05*s-.12;
+    rig.arms[0].rotation.z=.45*s;rig.arms[1].rotation.z=-.35*s;
+    rig.head.rotation.x=-.08*s;rig.body.position.y+=s*.04;
   }
 }
-
-// ── Attack: arm/weapon swing + lean + white flash ──
-function _tickAttack(a, progress, dt) {
-  var obj = a.obj;
-  var hasLimbs = a.limbs && a.limbs.length > 0;
-
-  if (hasLimbs) {
-    // Swing curve: raise back (windup) → slam forward/down (strike) → recover
-    var swing;
-    if (progress < 0.3) swing = -1.15 * _easeOut(progress / 0.3);
-    else if (progress < 0.65) swing = -1.15 + 2.35 * _easeOut((progress - 0.3) / 0.35);
-    else swing = 1.2 * (1 - _easeOut((progress - 0.65) / 0.35));
-    for (var li = 0; li < a.limbs.length; li++) {
-      var L = a.limbs[li];
-      var isWeapon = L.mesh.userData && L.mesh.userData._gear === 'weapon';
-      if (isWeapon) {
-        L.mesh.rotation.x = L.rx + swing * 1.1;
-        L.mesh.rotation.z = L.rz + Math.sin(progress * Math.PI) * 0.55;
-      } else {
-        L.mesh.rotation.x = L.rx + swing;
-        L.mesh.position.y = L.oy + Math.max(0, Math.sin(progress * Math.PI)) * 0.16;
-      }
-    }
-    // Forward lean during the swing
-    obj.rotation.x = -Math.sin(progress * Math.PI) * 0.1;
-  }
-
-  // Scale punch (stronger for limbless mobs, subtle for heroes)
-  var punch = hasLimbs ? 0.05 : 0.1;
-  var s = 1 + Math.sin(progress * Math.PI) * punch;
-  obj.scale.set(s, s, s);
-
-  // White flash
-  obj.traverse(function(child) {
-    if (child.material && child.material.emissiveIntensity !== undefined) {
-      var flash = Math.max(0, 1 - progress * 3);
-      child.material.emissive = new THREE.Color(_lerp(0, 0x666666, flash));
-      child.material.emissiveIntensity = flash * 0.5;
-    }
-  });
-}
-
-// ── Cast: raise arms up + body glow + upward pulse ──
-function _tickCast(a, progress, dt) {
-  var obj = a.obj;
-  // Raise arms while channeling
-  if (a.limbs) {
-    var raise = -1.15 * Math.sin(progress * Math.PI);
-    for (var li = 0; li < a.limbs.length; li++) {
-      var L = a.limbs[li];
-      var isWeapon = L.mesh.userData && L.mesh.userData._gear === 'weapon';
-      L.mesh.rotation.x = L.rx + (isWeapon ? raise * 0.6 : raise);
-    }
-  }
-  // Scale pulse
-  var s = 1 + Math.sin(progress * Math.PI) * 0.15;
-  obj.scale.set(s, s, s);
-  // Glow
-  obj.traverse(function(child) {
-    if (child.material && child.material.emissiveIntensity !== undefined) {
-      child.material.emissive = new THREE.Color(a.data.clr || 0xffffff);
-      child.material.emissiveIntensity = Math.sin(progress * Math.PI) * 0.6;
-    }
-  });
-  // Slight rise
-  obj.position.y = a.origY + Math.sin(progress * Math.PI) * 0.3;
-}
-
-// ── Hit: red flash only (no knockback — conflicts with AI movement) ──
-function _tickHit(a, progress, dt) {
-  var obj = a.obj;
-  // Red flash
-  obj.traverse(function(child) {
-    if (child.material && child.material.color && a.origColor) {
-      var flash = Math.max(0, 1 - progress * 4);
-      child.material.color.copy(a.origColor).lerp(new THREE.Color(0xff2222), flash);
-    }
-  });
-}
-
-// ── Die: shrink + fade + fall ──
-function _tickDie(a, progress, dt) {
-  var obj = a.obj;
-  var s = 1 - progress;
-  obj.scale.set(s, s, s);
-  obj.position.y = a.origY - progress * 1.5;
-  // Gradually rotate to fall over
-  obj.rotation.x = progress * Math.PI / 2;
-  // Fade materials
-  obj.traverse(function(child) {
-    if (child.material) {
-      child.material.transparent = true;
-      child.material.opacity = 1 - progress;
-    }
-  });
-}
-
-// ── Spawn: grow from nothing ──
-function _tickSpawn(a, progress, dt) {
-  var obj = a.obj;
-  var s = _easeOut(progress);
-  obj.scale.set(s, s, s);
-  obj.position.y = a.origY - (1 - s) * 2;
-}
-
-// ── Finish animation: reset object ──
 function _finishAnim(a) {
-  var obj = a.obj;
-  switch (a.type) {
-    case 'attack':
-      obj.scale.copy(a.origScale);
-      obj.rotation.x = a.origRx;
-      _restoreLimbs(a);
-      obj.traverse(function(child) {
-        if (child.material && child.material.emissiveIntensity !== undefined) {
-          child.material.emissive = new THREE.Color(0);
-          child.material.emissiveIntensity = 0;
-        }
-      });
-      break;
-    case 'cast':
-      obj.scale.copy(a.origScale);
-      obj.position.y = a.origY;
-      obj.rotation.x = a.origRx;
-      _restoreLimbs(a);
-      obj.traverse(function(child) {
-        if (child.material && child.material.emissiveIntensity !== undefined) {
-          child.material.emissive = new THREE.Color(0);
-          child.material.emissiveIntensity = 0;
-        }
-      });
-      break;
-    case 'hit':
-      if (a.origColor) {
-        obj.traverse(function(child) {
-          if (child.material && child.material.color) {
-            child.material.color.copy(a.origColor);
-          }
-        });
-      }
-      break;
-    case 'die':
-      // Object is being removed by killMob, no reset needed
-      break;
-    case 'spawn':
-      obj.scale.set(1, 1, 1);
-      obj.position.y = a.origY;
-      break;
-  }
+  if(a.type==='die')return;
+  a.obj.scale.copy(a.origScale);a.obj.rotation.x=a.origRx;
+  const rig=a.obj.userData.rig;if(rig)rig.head.rotation.x=0;
+  const monster=a.obj.userData.monsterRig;if(monster){monster.model.position.z=0;monster.core.rotation.x=0;monster.head.rotation.x=0;monster.arms.forEach(arm=>arm.rotation.set(0,0,0));}
+  _restoreLimbs(a);restoreActorMaterials(a.obj);
+}
+function tickAnims(dt) {
+  // Keep distant battlefield actors simulating, but skip their render trees and
+  // skeletal poses. The expanded frontier is much larger than the camera view.
+  companions.concat(mobs).forEach(a=>{if(!a.go)return;var hidden=P.map==='warfront'&&P.go&&planarDistance(P.go.position,a.go.position)>70;if(hidden||a.go.userData.distanceHidden)a.go.visible=!hidden;a.go.userData.distanceHidden=hidden;});
+  if(P.go)poseHero(P.go,dt,!P.dead);
+  companions.forEach(c=>{if(c.go&&c.go.parent&&c.go.visible)poseHero(c.go,dt,c.alive);});
+  mobs.forEach(m=>{if(m.alive&&m.go?.visible)(m.go.userData.rig?poseHero:poseMonster)(m.go,m._frozen||m._stunned?0:dt);});
+  const objects=[];if(P.go)objects.push(P.go);companions.forEach(c=>{if(c.go&&c.go.parent&&c.go.visible)objects.push(c.go);});mobs.forEach(m=>{if(m.alive&&m.go?.visible)objects.push(m.go);});
+  objects.forEach(obj=>{
+    if(!obj.userData.materialStates)rememberActorMaterials(obj);
+    restoreActorMaterials(obj);
+    var actor=obj===P.go?P:companions.find(c=>c.go===obj);
+    if(actor?._stealthUntil>gameTime)obj.userData.materialStates.forEach(s=>{s.material.transparent=true;s.material.opacity=s.opacity*(actor===P?.28:.18);});
+    if(obj.userData.hitFlash>0){obj.userData.hitFlash=Math.max(0,obj.userData.hitFlash-dt);
+      obj.userData.materialStates.forEach(s=>s.material.color.copy(s.color).lerp(new THREE.Color(0xffd2b6),obj.userData.hitFlash/.16*.48));}
+  });
+  for(const id of Object.keys(_anims)){const a=_anims[id];a.t+=dt;poseAction(a,Math.min(1,a.t/a.dur));if(a.t>=a.dur){_finishAnim(a);delete _anims[id];}}
+  // Add a short visual recoil after the action pose; it never moves collision roots
+  // or cancels an attack, so repeated hits cannot stun-lock an actor.
+  objects.forEach(obj=>{
+    const hit=obj.userData.hitReaction;if(!hit)return;
+    hit.left=Math.max(0,hit.left-dt);const pulse=Math.sin((1-hit.left/hit.duration)*Math.PI)*hit.strength;
+    const rig=obj.userData.rig,monster=obj.userData.monsterRig,body=rig?rig.body:monster?.model;
+    if(body){body.position.x+=hit.direction.x*.16*pulse;body.position.z+=hit.direction.z*.16*pulse;const core=rig?rig.torso:monster.core;core.rotation.x+=hit.direction.z*.17*pulse;core.rotation.z-=hit.direction.x*.15*pulse;}
+    if(!hit.left)delete obj.userData.hitReaction;
+  });
+  mobs.forEach(m=>{if(m.alive&&m.go&&!m.go.userData.monsterRig&&!_anims[m.go.uuid])m.go.position.y=(m.go.userData._baseY??.05)+Math.sin(gameTime*2+m.go.id)*.025;});
 }

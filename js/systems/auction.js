@@ -14,15 +14,18 @@ var _auctionClassFilter = 'all';
 var _auctionTierFilter = 'all';
 
 function isAuctionGear(it) {
-  return ['weapon','shield','helmet','gauntlet','pauldron','boots','gloves','ring','earring','pendant','belt','acc','armor'].indexOf(it.t) >= 0;
+  return !!it && ['weapon','shield','helmet','gauntlet','pauldron','boots','gloves','ring','earring','pendant','belt','acc','armor'].indexOf(it.t) >= 0;
 }
 
 // ── Listings come from AI companions' unused stash (no random items) ──
 
 // Full market value of an item (used for pricing + selling)
 function auctionFullValue(it) {
+  if(isAccessory(it)){
+    var value=it.cost||50;for(var rank=0;rank<itemRank(it);rank++)value=value*3+accessoryCombineCost({...it,upg:rank});return value;
+  }
   var tc = TIERS[it.tier] || TIERS.c;
-  var base = (it.cost || 50) * (tc.costMul || 1);
+  var base = it.cost || 50;
   // Each upgrade consumed at least one Blessed Scroll (200g each), on top of the item itself.
   // The auction markup (auctionItemPrice) then adds the upgrader's profit for the risk taken.
   return base + (it.upg || 0) * 200;
@@ -43,7 +46,7 @@ function collectAIListings() {
     if (!c || !c.stash) continue;
     for (var s = 0; s < c.stash.length; s++) {
       var it = c.stash[s];
-      if (!it || !isAuctionGear(it)) continue;
+      if (!it || it.locked || !it._listed || !isAuctionGear(it)) continue;
       if (it._price === undefined) it._price = auctionItemPrice(it);
       out.push({ sellerIdx: i, item: it, price: it._price });
     }
@@ -57,60 +60,12 @@ function refreshAuctionListings() {
   _auctionListings = collectAIListings().slice(0, AUCTION_SLOTS);
 }
 
-function auctionSlotFor(c, it) {
-  var sm = { weapon:'weapon1', shield:'weapon2', helmet:'helmet', gauntlet:'gauntlet', pauldron:'pauldron', boots:'boots', gloves:'gloves', ring:'ring1', earring:'earring1', pendant:'pendant', belt:'belt', armor:'gauntlet', acc:'ring2' };
-  var slot = sm[it.t];
-  if (slot === 'ring1' && c.equip.ring1) slot = 'ring2';
-  if (slot === 'earring1' && c.equip.earring1) slot = 'earring2';
-  return slot;
-}
+function auctionSlotFor(c,it) { return bestSlotFor(c,it); }
 
-function findAIBuyer(item, price) {
-  for (var i = 0; i < companions.length; i++) {
-    var c = companions[i];
-    if (!c || !c.alive || !c.go) continue;
-    if (c.gold < price) continue;
-    if (item.cls !== 'all' && item.cls !== c.cls) continue;
-    if (item.reqLv && item.reqLv > c.lv) continue;
-    var slot = auctionSlotFor(c, item);
-    if (!slot || c.equip[slot]) continue;
-    var wslots = c.cd.weaponSlots || [];
-    if (item.t === 'shield' && wslots.indexOf('shield') < 0) continue;
-    if (item.t === 'weapon' && slot === 'weapon2' && wslots.indexOf('weapon2') < 0) continue;
-    return i;
-  }
-  return -1;
+function findAIBuyer(item,price) {
+  return companions.findIndex(c=>aiAtService(c,'auction')&&aiWantsPurchase(c,item,price));
 }
-
-// ── Called each frame from main.js — resolves your active sale listings ──
-function tickAuction() {
-  if (!_playerListings || !_playerListings.length) return;
-  var now = Date.now();
-  var changed = false;
-  for (var i = _playerListings.length - 1; i >= 0; i--) {
-    var PL = _playerListings[i];
-    if (now < PL.soldAt) continue;
-    var buyer = findAIBuyer(PL.item, PL.price);
-    if (buyer >= 0) {
-      var c = companions[buyer];
-      c.gold -= PL.price;
-      gold += PL.price;
-      var slot = auctionSlotFor(c, PL.item);
-      if (slot) {
-        c.equip[slot] = { ...PL.item, upg: PL.item.upg || 0 };
-        companionRecalc(c);
-        c.hp = Math.min(c.hp, c.mhp);
-        if (c.go) applyGearVisuals(c.go, c.equip, c.cd.color);
-      }
-      addLog('🏛️ ' + c.name + ' bought your ' + PL.item.icon + ' ' + PL.item.n + ' for ' + PL.price + 'g!');
-      _playerListings.splice(i, 1);
-      changed = true;
-    } else {
-      PL.soldAt = now + 30000; // no buyer yet — stay on the market
-    }
-  }
-  if (changed) { updateHUD(); autoSave(); }
-}
+function tickAuction() {} // Buyers inspect both player and AI offers during auction visits.
 
 // ── Popup ──
 function openAuction() {
@@ -199,7 +154,7 @@ function renderAuction() {
         var clr = '#' + tc.clr.toString(16).padStart(6, '0');
         var seller = companions[L.sellerIdx] ? companions[L.sellerIdx].name : 'Trader';
         html += '<div class="auction-card" style="border-color:' + clr + '">' +
-          '<div class="auction-icon">' + it2.icon + '</div>' +
+          '<div class="auction-icon">' + itemIconHTML(it2,48) + '</div>' +
           '<div class="auction-name" style="color:' + clr + '">' + it2.n + (it2.upg ? ' +' + it2.upg : '') + '</div>' +
           '<div class="auction-tier">' + tc.n + '</div>' +
           '<div class="auction-stats">' + auctionSpecs(it2) + '</div>' +
@@ -221,7 +176,7 @@ function renderAuction() {
       var item = gear[g].it;
       var instant = Math.max(1, Math.floor(auctionFullValue(item) * 0.45));
       html += '<div class="auction-sell-row">' +
-        '<span style="flex:1;text-align:left">' + item.icon + ' ' + item.n + (item.upg ? ' +' + item.upg : '') + '</span>' +
+        '<span style="flex:1;text-align:left">' + itemIconHTML(item,36) + ' ' + item.n + (item.upg ? ' +' + item.upg : '') + '</span>' +
         '<button class="auction-buy" style="width:auto;margin:0;padding:4px 8px" onclick="auctionInstantSell(' + gear[g].idx + ')">⚡ ' + instant + 'g</button>' +
         '<button class="auction-list" style="width:auto;margin:0;padding:4px 8px" onclick="auctionListSell(' + gear[g].idx + ')">📜 List</button>' +
         '</div>';
@@ -231,7 +186,7 @@ function renderAuction() {
       for (var p = 0; p < _playerListings.length; p++) {
         var PL = _playerListings[p];
         html += '<div style="font-size:9px;color:#ccc;text-align:left;padding:2px 0">' +
-          PL.item.icon + ' ' + PL.item.n + ' — ' + PL.price + 'g</div>';
+          itemIconHTML(PL.item,36) + ' ' + PL.item.n + ' — ' + PL.price + 'g <button onclick="cancelAuctionListing(' + p + ')">Cancel</button></div>';
       }
     }
   }
@@ -242,8 +197,11 @@ function renderAuction() {
 function auctionBuy(idx) {
   var L = _auctionListings[idx];
   if (!L) return;
+  var seller=companions[L.sellerIdx];
+  if(!seller || L.item.locked || !L.item._listed || !seller.stash.includes(L.item) || L.item._price!==L.price) { addLog('Listing changed. Please choose again.'); renderAuction(); return; }
   if (gold < L.price) { addLog('🏛️ Not enough gold for that!'); return; }
-  if (!addInv(L.item)) { addLog('🏛️ Inventory full!'); return; }
+  if (!addInv({...L.item,_listed:false,_price:undefined})) { addLog('🏛️ Inventory full!'); return; }
+  delete L.item._listed; delete L.item._price;
   gold -= L.price;
   var c = companions[L.sellerIdx];
   if (c) {
@@ -254,22 +212,22 @@ function auctionBuy(idx) {
     }
   }
   addLog('🏛️ Bought ' + L.item.icon + ' ' + L.item.n + ' from ' + (c ? c.name : 'the market') + ' for ' + L.price + 'g');
-  updInv(); updateHUD(); renderAuction(); autoSave();
+  updInv(); updateHUD(); renderAuction(); markSaveDirty();
 }
 
 function auctionInstantSell(idx) {
   var it = inv[idx];
-  if (!it) return;
+  if (!it || it.locked || !isAuctionGear(it)) return;
   var price = Math.max(1, Math.floor(auctionFullValue(it) * 0.45));
   gold += price;
   inv[idx] = null;
   addLog('🏛️ Instant-sold ' + it.icon + ' ' + it.n + ' for ' + price + 'g');
-  updInv(); updateHUD(); renderAuction(); autoSave();
+  updInv(); updateHUD(); renderAuction(); markSaveDirty();
 }
 
 function auctionListSell(idx) {
   var it = inv[idx];
-  if (!it) return;
+  if (!it || it.locked || !isAuctionGear(it)) return;
   var price = Math.max(1, Math.floor(auctionFullValue(it) * 0.7));
   var fee = Math.max(1, Math.floor(price * 0.05));
   if (gold < fee) { addLog('🏛️ Need ' + fee + 'g listing fee!'); return; }
@@ -277,8 +235,14 @@ function auctionListSell(idx) {
   inv[idx] = null;
   _playerListings.push({ item: it, price: price, soldAt: Date.now() + 60000 });
   addLog('🏛️ Listed ' + it.icon + ' ' + it.n + ' for ' + price + 'g (fee ' + fee + 'g)');
-  updInv(); updateHUD(); renderAuction(); autoSave();
+  updInv(); updateHUD(); renderAuction(); markSaveDirty();
 }
 
 // (AI barter removed — trading happens through the Auction House)
 
+
+function cancelAuctionListing(i) {
+  var listing=_playerListings[i]; if(!listing)return;
+  if(!addInv(listing.item)) { addLog('Make room in your inventory first.'); return; }
+  _playerListings.splice(i,1); renderAuction(); markSaveDirty();
+}

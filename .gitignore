@@ -4,3 +4,29 @@
 # OS
 Thumbs.db
 .DS_Store
+
+# Development and generated release outputs
+node_modules/
+test-results/
+dist/
+.wrangler/
+
+# Local Android tooling, generated assets and personal APKs
+.android-toolchain/
+mobile/android/**/build/
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/app/src/main/assets/
+mobile/android/capacitor-cordova-android-plugins/
+mobile/android/.idea/
+*.apk
+
+# Local credentials and signing material
+.env
+.env.*
+!.env.example
+.dev.vars*
+*.pem
+*.key
+*.keystore
+*.jks

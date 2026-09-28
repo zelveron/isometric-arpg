@@ -1,0 +1,20 @@
+{
+  "appId": "com.arpg.isometric",
+  "appName": "Isometric ARPG",
+  "webDir": "../dist/web",
+  "backgroundColor": "#0a0a1a",
+  "server": {
+    "hostname": "localhost",
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#0a0a1a",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SystemBars": {
+      "hidden": true,
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

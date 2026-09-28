@@ -1,0 +1,25 @@
+{
+  "name": "isometric-arpg",
+  "version": "0.13.4",
+  "private": true,
+  "description": "Offline single-player ARPG with persistent AI adventurers",
+  "scripts": {
+    "prestart": "node scripts/build-web.cjs",
+    "start": "node scripts/serve.cjs",
+    "test": "node tests/gameplay.cjs",
+    "test:content": "node tests/content.cjs",
+    "test:graphics": "node tests/graphics.cjs",
+    "test:release": "node tests/release.cjs",
+    "test:mobile": "node tests/mobile.cjs",
+    "check": "node scripts/check.cjs",
+    "balance": "node tests/gameplay.cjs --balance",
+    "build:web": "node scripts/build-web.cjs",
+    "cloudflare:login": "node scripts/cloudflare.cjs login",
+    "deploy:cloudflare": "node scripts/cloudflare.cjs deploy",
+    "build:apk": "powershell -NoProfile -ExecutionPolicy Bypass -File ./build-apk.ps1"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0",
+    "wrangler": "4.135.0"
+  }
+}

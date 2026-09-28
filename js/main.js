@@ -10,7 +10,7 @@ var lvlBadge = $('lvl-badge'), mapNameEl = $('map-name');
 var lootLog = $('loot-log'), targetUI = $('target-ui');
 var invPopup = $('inv-popup'), invGrid = $('inv-grid');
 var startBtn = $('start-btn');
-var skEls = [$('sk0'), $('sk1'), $('sk2')];
+var skEls = Array.from({length:GAME_RULES.skillSlots},(_,i)=>$('sk'+i));
 
 // ── Three.js setup ──
 var renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -18,6 +18,8 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
 document.body.appendChild(renderer.domElement);
 
 var scene = new THREE.Scene();
@@ -25,7 +27,8 @@ var camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHei
 camera.position.set(15, 20, 15);
 camera.lookAt(0, 0, 0);
 
-scene.add(new THREE.AmbientLight(0x8899aa, 1.3));
+var hemisphere=new THREE.HemisphereLight(0xc5dbe4,0x41493b,1.55);
+scene.add(hemisphere);
 var sun = new THREE.DirectionalLight(0xffeedd, 3);
 sun.position.set(40, 60, 20);
 sun.castShadow = true;
@@ -41,6 +44,7 @@ sun.shadow.normalBias = 0.02;
 sun.shadow.camera.updateProjectionMatrix();
 scene.add(sun);
 scene.add(sun.target);
+initializeArtLighting();
 
 // ── Material helpers ──
 var mat = function(c, e) {
@@ -55,12 +59,16 @@ var moveInput = new THREE.Vector2();
 var keys = {};
 
 window.addEventListener('keydown', function(e) {
+  if(e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+  if($('skill-tree-popup').style.display==='block'){
+    if(/^[1-5]$/.test(e.key)){e.preventDefault();equipSkill(Number(e.key)-1);}
+    if(e.key==='Escape')$('skill-tree-popup').style.display='none';
+    e.stopImmediatePropagation();return;
+  }
   keys[e.key.toLowerCase()] = true;
-  if (e.key === 'i') invPopup.style.display = invPopup.style.display === 'block' ? 'none' : 'block';
-  if (e.key === '1') castSkill(0);
-  if (e.key === '2') castSkill(1);
-  if (e.key === '3') castSkill(2);
-  if (e.key === '4') castUltimate();
+  if (e.key.toLowerCase() === 'i') { invPopup.style.display = invPopup.style.display === 'block' ? 'none' : 'block'; updInv(); }
+  if (/^[1-5]$/.test(e.key)) castSkill(Number(e.key)-1);
+  if (e.key.toLowerCase() === 'r') castUltimate();
 });
 window.addEventListener('keyup', function(e) { keys[e.key.toLowerCase()] = false; });
 
@@ -93,6 +101,7 @@ window.addEventListener('keyup', function(e) { keys[e.key.toLowerCase()] = false
     id = null; stick.style.display = 'none';
     thumb.style.transform = 'translate(-50%,-50%)'; moveInput.set(0, 0);
   }
+  window.addEventListener('arpg-clear-input',function() { mouseDown=false; release(); });
 
   // Touch: entire left half of the screen acts as the joystick zone
   function onJoystickSurface(t) {
@@ -157,12 +166,12 @@ $('attack-btn').addEventListener('click', basicAtk);
 $('attack-btn').addEventListener('touchend', function(e) { e.preventDefault(); basicAtk(); });
 $('target-btn').addEventListener('click', targetNearest);
 $('target-btn').addEventListener('touchend', function(e) { e.preventDefault(); targetNearest(); });
-$('inv-close').addEventListener('click', function() { invPopup.style.display = 'none'; });
-$('save-btn').addEventListener('click', saveGame);
-$('save-btn').addEventListener('touchend', function(e) { e.preventDefault(); saveGame(); });
+$('inv-close').addEventListener('click', closeInventory);
+$('save-btn').addEventListener('click',function() { saveGame(); });
 
 // ── Autobot ──
 $('bot-btn').addEventListener('click', function() {
+  if(P.map==='warfront') { updateAutobotAvailability(); return; }
   botActive = !botActive;
   $('bot-btn').textContent = botActive ? '⏸️' : '🤖';
   $('bot-btn').style.background = botActive ? 'rgba(100,200,100,0.4)' : 'rgba(200,150,50,0.3)';
@@ -172,6 +181,7 @@ $('bot-btn').addEventListener('click', function() {
 
 // ── Autobot settings popup ──
 $('bot-settings-btn').addEventListener('click', function() {
+  if(P.map==='warfront')return;
   $('bot-hp-pct').value = Math.round(botHPThreshold * 100);
   $('bot-mp-pct').value = Math.round(botMPThreshold * 100);
   $('bot-move').checked = botCanMove;
@@ -184,7 +194,7 @@ $('bot-settings-btn').addEventListener('click', function() {
 });
 $('bot-settings-close').addEventListener('click', function() {
   $('bot-settings-popup').style.display = 'none';
-  autoSave();
+  markSaveDirty();
 });
 $('bot-hp-pct').addEventListener('input', function() {
   botHPThreshold = parseInt(this.value) / 100;
@@ -209,18 +219,10 @@ $('bot-radius').addEventListener('input', function() {
 
 // ── Bottom menu ──
 $('menu-char').addEventListener('click', function() { $('char-popup').style.display = 'block'; updateCharTab(); });
-$('menu-char').addEventListener('touchend', function(e) { e.preventDefault(); $('char-popup').style.display = 'block'; updateCharTab(); });
 $('menu-inv').addEventListener('click', function() { invPopup.style.display = 'block'; updInv(); });
-$('menu-inv').addEventListener('touchend', function(e) { e.preventDefault(); invPopup.style.display = 'block'; updInv(); });
 $('menu-skills').addEventListener('click', function() { openSkillTree(); });
-$('menu-skills').addEventListener('touchend', function(e) {
-  e.preventDefault();
-  openSkillTree();
-});
 $('menu-pickup').addEventListener('click', pickupNearby);
-$('menu-pickup').addEventListener('touchend', function(e) { e.preventDefault(); pickupNearby(); });
 $('char-close').addEventListener('click', function() { $('char-popup').style.display = 'none'; });
-$('char-close').addEventListener('touchend', function(e) { e.preventDefault(); $('char-popup').style.display = 'none'; });
 
 // ── Stat allocation ──
 document.querySelectorAll('.stat-btn').forEach(function(b) {
@@ -229,17 +231,10 @@ document.querySelectorAll('.stat-btn').forEach(function(b) {
     var s = b.dataset.stat;
     if (P[s] >= 255) { addLog(s.toUpperCase() + ' is maxed (255)!'); return; }
     P[s]++; P.statPts--;
-    recalc(); updateCharTab(); updateHUD(); autoSave();
+    recalc(); updateCharTab(); updateHUD(); markSaveDirty();
     addLog('+1 ' + s.toUpperCase());
   });
-  b.addEventListener('touchend', function(e) {
-    e.preventDefault();
-    if (P.statPts <= 0) return;
-    var s = b.dataset.stat;
-    if (P[s] >= 255) { addLog(s.toUpperCase() + ' is maxed (255)!'); return; }
-    P[s]++; P.statPts--;
-    recalc(); updateCharTab(); updateHUD(); autoSave();
-  });
+
 });
 
 // ── Potion buttons ──
@@ -250,45 +245,23 @@ $('mp-potion').addEventListener('touchend', function(e) { e.preventDefault(); us
 
 var _potionCD = 0;
 
-function useBestHPPotion() {
-  if (hpPotions <= 0) { addLog('No HP potions!'); return; }
-  var now = performance.now() / 1000;
-  if (now < _potionCD) return; // cooldown active
-  _potionCD = now + 2; // 2s cooldown
-  hpPotions--;
-  var heal = bestPotHeal() || 40;
-  P.hp = Math.min(P.mhp, P.hp + heal);
-  addLog('Used HP Potion +' + heal);
-  trackBestPotion(); updateHUD();
-}
-
-function useBestMPPotion() {
-  if (mpPotions <= 0) { addLog('No MP potions!'); return; }
-  var now = performance.now() / 1000;
-  if (now < _potionCD) return; // cooldown active
-  _potionCD = now + 2; // 2s cooldown
-  mpPotions--;
-  var mana = bestPotMana() || 40;
-  P.mana = Math.min(P.mmana, P.mana + mana);
-  addLog('Used MP Potion +' + mana);
-  trackBestPotion(); updateHUD();
-}
+function useBestHPPotion() { return useActorPotion(P,'hp'); }
+function useBestMPPotion() { return useActorPotion(P,'mp'); }
 
 // ── NPC close ──
 $('npc-close').addEventListener('click', function() { $('npc-window').style.display = 'none'; });
-$('npc-close').addEventListener('touchend', function(e) { e.preventDefault(); $('npc-window').style.display = 'none'; });
 
 // ── Death respawn ──
 $('death-respawn').addEventListener('click', function() {
   $('death-popup').style.display = 'none';
   P.dead = false; P.hp = P.mhp; P.mana = P.mmana;
-  teleport('town'); updateHUD();
+  if(P.map==='warfront')respawnWarHero();else teleport('town'); updateHUD();
 });
 $('death-respawn').addEventListener('touchend', function(e) {
   e.preventDefault();
   $('death-popup').style.display = 'none';
   P.dead = false; P.hp = P.mhp; P.mana = P.mmana;
-  teleport('town'); updateHUD();
+  if(P.map==='warfront')respawnWarHero();else teleport('town'); updateHUD();
 });
 
 // ── Click targeting ──
@@ -345,7 +318,7 @@ window.addEventListener('click', function(e) {
   for (var l = 0; l < mobs.length; l++) {
     var m = mobs[l];
     if (!m.alive) continue;
-    var wp = m.go.position.clone(); wp.y += 1; wp.project(camera);
+    var wp = m.go.position.clone(); wp.y += (m.go.userData.visualHeight||2)*m.go.scale.y*.5; wp.project(camera);
     var sx = (wp.x * 0.5 + 0.5) * window.innerWidth;
     var sy = (-wp.y * 0.5 + 0.5) * window.innerHeight;
     var d = Math.hypot(sx - e.clientX, sy - e.clientY);
@@ -361,7 +334,7 @@ window.addEventListener('click', function(e) {
     for (var ni = 0; ni < mapObs.npcs.length; ni++) {
       var np = mapObs.npcs[ni];
       if (!np.userData || !np.userData.nd) continue;
-      var nwp = new THREE.Vector3(np.userData.nd.p[0], np.userData.nd.p[1] + 2, np.userData.nd.p[2]);
+      var nwp = np.position.clone();nwp.y+=np.userData.labelHeight||3;
       nwp.project(camera);
       var nsx = (nwp.x * 0.5 + 0.5) * window.innerWidth;
       var nsy = (-nwp.y * 0.5 + 0.5) * window.innerHeight;
@@ -377,16 +350,20 @@ window.addEventListener('click', function(e) {
 // ── Clear a mob's selection ring + floating target marker ──
 function clearSelRing(m) {
   if (!m) return;
-  if (m.selRing) { scene.remove(m.selRing); m.selRing = null; }
-  if (m.tgtMarker) { scene.remove(m.tgtMarker); m.tgtMarker = null; }
+  if (m.selRing) { disposeObject(m.selRing); m.selRing = null; }
+  if (m.tgtMarker) { disposeObject(m.tgtMarker); m.tgtMarker = null; }
 }
 
 // ── Game loop ──
 var clock = new THREE.Clock();
 
 function update(dt) {
+  if(typeof saveTransferOpen!=='undefined'&&saveTransferOpen)return;
   if (!P.go) return;
   gameTime += dt;
+  syncWarCombatants();
+  tickActorState(P,dt); tickScheduledActions(); tickHazards(dt);
+  if(typeof tickPlayerControls==='function')tickPlayerControls(dt);
 
   // ── Animations (idle bob, run, attack, hit, cast, die) ──
   tickAnims(dt);
@@ -394,10 +371,11 @@ function update(dt) {
   // ── AI Companions ──
   tickCompanions(dt);
   tickAIParties(dt);
+  tickWarfront(dt);
   tickDPS(dt);
 
   // ── Autobot ──
-  if (botActive && !P.dead) tickBot(dt);
+  if (botActive && !P.dead && !manualMovementActive()) tickBot(dt);
   if (partyMembers.length > 0 && Math.floor(gameTime * 2) !== Math.floor((gameTime - dt) * 2)) {
     updatePartyUI();
   }
@@ -408,7 +386,7 @@ function update(dt) {
       var rng = window._aoeRings[ri];
       rng.userData.timer -= dt;
       if (rng.userData.timer <= 0) {
-        scene.remove(rng);
+        disposeObject(rng);
         window._aoeRings.splice(ri, 1);
       } else {
         var t = 1 - rng.userData.timer;
@@ -432,11 +410,11 @@ function update(dt) {
       var f = new THREE.Vector3(1, 0, 1).normalize();
       var r = new THREE.Vector3(1, 0, -1).normalize();
       var mv = f.clone().multiplyScalar(-my).add(r.clone().multiplyScalar(mx));
-      P.go.position.x += mv.x * P.spd * dt;
-      P.go.position.z += mv.z * P.spd * dt;
+      moveActor(P,P.go.position.clone().add(mv),dt,P.spd);
       var mapBound = (mapData && mapData.size) ? mapData.size / 2 - 5 : 40;
       P.go.position.x = Math.max(-mapBound, Math.min(mapBound, P.go.position.x));
       P.go.position.z = Math.max(-mapBound, Math.min(mapBound, P.go.position.z));
+      if(botActive) recenterBotAfterManualMove();
       if (mv.length() > 0.01) P.go.rotation.y = Math.atan2(mv.x, mv.z);
     }
   }
@@ -459,8 +437,9 @@ function update(dt) {
 
   // Cooldowns (radial sweep + numeric countdown)
   P.cds.forEach(function(cd, i) {
+    if(cd<=0) { var overlay=skEls[i].querySelector('.cd-overlay'), sweep=skEls[i].querySelector('.cd-sweep'); if(overlay)overlay.style.display='none'; if(sweep)sweep.style.display='none'; return; }
     if (cd > 0) {
-      P.cds[i] -= dt;
+      // Cooldowns advance once in tickActorState.
       var ov = skEls[i].querySelector('.cd-overlay');
       var sw = skEls[i].querySelector('.cd-sweep');
       if (P.cds[i] > 0) {
@@ -478,10 +457,9 @@ function update(dt) {
     }
   });
 
-  // Potion cooldown indicator (shared 2s cooldown across all potions)
-  var potNow = performance.now() / 1000;
-  var potRem = Math.max(0, _potionCD - potNow);
-  var potTotal = 2;
+  // Potion cooldown indicator (shared across all potion types).
+  var potRem=P._potionCD||0;
+  var potTotal=GAME_RULES.potionCooldown;
   ['hp-potion', 'mp-potion'].forEach(function(pid) {
     var pbtn = $(pid);
     if (!pbtn) return;
@@ -508,7 +486,7 @@ function update(dt) {
       var uic = $('ult-icon');
       if (uic && uic.textContent !== usk.icon) uic.textContent = usk.icon;
       // Tick cooldown down to 0 (never negative)
-      if (P.ultimateCd > 0) P.ultimateCd = Math.max(0, P.ultimateCd - dt);
+      // Ultimate cooldown uses the same ability ledger.
       var uov = ultEl.querySelector('.cd-overlay');
       var usw = ultEl.querySelector('.cd-sweep');
       if (P.ultimateCd > 0) {
@@ -528,214 +506,23 @@ function update(dt) {
     }
   }
 
-  // Mob AI
-  mobs.forEach(function(m) {
-    if (!m.alive || !P.go) return;
-    // Skip training dummy entirely
-    if (m._isDummy) {
-      if (m.go.userData.bar) m.go.userData.bar.lookAt(camera.position);
-      if (m.go.userData.barTxt) {
-        var wp = m.go.position.clone(); wp.y += 3.1; wp.project(camera);
-        m.go.userData.barTxt.style.left = ((wp.x * 0.5 + 0.5) * window.innerWidth) + 'px';
-        m.go.userData.barTxt.style.top  = ((-wp.y * 0.5 + 0.5) * window.innerHeight) + 'px';
-        m.go.userData.barTxt.style.display = wp.z > 1 ? 'none' : 'block';
-      }
-      return;
-    }
-    // Player dead — mobs stop attacking and return to patrol
-    if (P.dead) {
-      if (m.state !== 'patrol') { m.state = 'patrol'; m.pt = 0; m.ptgt.copy(m.spawn); }
-      return;
-    }
+  tickMonsters(dt);
 
-    // ── HP regen (stronger mobs regen faster) ──
-    var regenRate = 1 + (m.def.diff || 1) * 0.8; // diff1: 1.8/s, diff4: 4.2/s, bosses: more
-    if (m._isBoss) regenRate *= 2;
-    m.hp = Math.min(m.mhp, m.hp + regenRate * dt);
+  tickMonsterRespawns(dt);
+  tickBossSchedule();
 
-    // Find closest target (player or AI) — skip stealthed player
-    var bestTarget = stealthed ? null : P.go;
-    var bestDist = stealthed ? 999 : m.go.position.distanceTo(P.go.position);
-    if (!bestTarget) bestDist = 999;
-    for (var ai = 0; ai < companions.length; ai++) {
-      var ac = companions[ai];
-      if (!ac.go || ac.alive === false || ac.map !== P.map) continue;
-      var ad = m.go.position.distanceTo(ac.go.position);
-      if (ad < bestDist) { bestDist = ad; bestTarget = ac.go; }
-    }
-    var targetIsAI = bestTarget && bestTarget !== P.go;
-    var targetObj = targetIsAI ? companions.find(function(c) { return c.go === bestTarget; }) : null;
-    if (!bestTarget) { m.state = 'patrol'; m.pt = 0; return; } // no valid target
-
-    var dist = bestDist;
-    var slotDist = m._slotRad ? m.go.position.distanceTo(m.spawn) : 99;
-    var maxChase = Math.max(m._slotRad || 14, 16); // at least 16 for ranged attacks
-    // Status effects prevent movement/attack
-    if (m._frozen || m._stunned) { m.state = 'patrol'; m.pt = 0.5; return; }
-
-    if (m.state === 'patrol') {
-      m.pt -= dt;
-      if (m.pt <= 0) {
-        var td = m.go.position.distanceTo(m.ptgt);
-        if (td > 0.5) {
-          var d = m.ptgt.clone().sub(m.go.position).normalize();
-          m.go.position.x += d.x * m.def.spd * 0.3 * dt;
-          m.go.position.z += d.z * m.def.spd * 0.3 * dt;
-          if (d.length() > 0.01) m.go.rotation.y = Math.atan2(d.x, d.z);
-        } else {
-          m.pt = 1 + Math.random() * 3;
-          m.ptgt.set(m.spawn.x + (Math.random() - 0.5) * maxChase, 0, m.spawn.z + (Math.random() - 0.5) * maxChase);
-        }
-      }
-      if (dist < 10 && slotDist < maxChase + 2) m.state = 'chase';
-    }
-    else if (m.state === 'chase') {
-      // Drop target if AI died
-      if (targetIsAI && (!targetObj || targetObj.alive === false || targetObj.map !== P.map)) {
-        m.state = 'patrol'; m.pt = 0; m.ptgt.copy(m.spawn); return;
-      }
-      if (dist > 14 || slotDist > maxChase + 3) {
-        m.state = 'patrol'; m.pt = 0; m.ptgt.copy(m.spawn); return;
-      }
-      var d = bestTarget.position.clone().sub(m.go.position).normalize();
-      m.go.position.x += d.x * m.def.spd * dt;
-      m.go.position.z += d.z * m.def.spd * dt;
-      if (d.length() > 0.01) m.go.rotation.y = Math.atan2(d.x, d.z);
-      if (dist < 2.5) { m.state = 'attack'; m.at = 0; }
-    }
-    else if (m.state === 'attack') {
-      // Drop target if it's a dead/missing AI
-      if (targetIsAI && (!targetObj || targetObj.alive === false || targetObj.map !== P.map)) {
-        m.state = 'patrol'; m.pt = 0; m.ptgt.copy(m.spawn); return;
-      }
-      if (dist > 4.5 || slotDist > maxChase + 3) {
-        m.state = 'patrol'; m.pt = 0; m.ptgt.copy(m.spawn); return;
-      }
-      var d = bestTarget.position.clone().sub(m.go.position).normalize();
-      if (d.length() > 0.01) m.go.rotation.y = Math.atan2(d.x, d.z);
-      m.at -= dt;
-      if (m.at <= 0) {
-        // Attack swing animation
-        playAnim(m.go, 'attack', { dur: 0.25 });
-        // Damage formula: atk reduced by target defense
-        var rawDmg = m.def.atk;
-        var defReduce = targetIsAI ? (targetObj ? targetObj.def * 0.35 : 5) : P.def * 0.35;
-        var dmg = Math.max(1, Math.floor(rawDmg - defReduce));
-        if (targetIsAI && targetObj) {
-          var aiTaken = Math.ceil(dmg * (1 + (targetObj.dmgTaken || 0)));
-          targetObj.hp -= aiTaken;
-          aiLearn(targetObj, 'hit', { mobName: m.def.n, dmg: aiTaken });
-          dmgNum(targetObj.go.position.clone().add(new THREE.Vector3(0, 2, 0)), dmg);
-          if (targetObj.hp <= 0) {
-            aiDied(targetObj);
-          }
-        } else {
-          var pTaken = Math.ceil(dmg * (1 + (P.dmgTaken || 0)));
-          P.hp -= pTaken;
-          _lastHitBy = m.def.n; _lastHitDmg = pTaken;
-          addDmgTaken(dmg + ' ← ' + m.def.n);
-          // Mob debuff chance
-          applyPlayerDebuff(m);
-          if (stealthed) breakStealth();
-          dmgNum(P.go.position.clone().add(new THREE.Vector3(0, 2, 0)), dmg);
-          updateHUD();
-          if (P.hp <= 0) playerDied();
-        }
-        // ── Boss enrage: faster + more AoE below 50% HP ──
-        var enraged = m._isBoss && m.hp < m.mhp * 0.5;
-        m.at = enraged ? 0.55 : 1.0;
-
-        // ── AoE skill for powerful monsters (diff 3+) ──
-        var aoeChance = enraged ? 0.6 : 0.3;
-        if ((m._isBoss || (m.def.diff || 1) >= 3) && Math.random() < aoeChance) {
-          mobAoE(m);
-        }
-      }
-    }
-
-    // Billboarding
-    if (m.go.userData.bar) { m.go.userData.bar.lookAt(camera.position); }
-    if (m.go.userData.barTxt) {
-      var wp = m.go.position.clone(); wp.y += 2.35; wp.project(camera);
-      m.go.userData.barTxt.style.left = ((wp.x * 0.5 + 0.5) * window.innerWidth) + 'px';
-      m.go.userData.barTxt.style.top  = ((-wp.y * 0.5 + 0.5) * window.innerHeight) + 'px';
-      m.go.userData.barTxt.style.display = wp.z > 1 ? 'none' : 'block';
-    }
-  });
-
-  // Mob respawn — independent per-mob timers (Knight Online style)
-  if (mapData && mapData.slots) {
-    var aliveNonBoss = 0;
-    for (var mi = 0; mi < mobs.length; mi++) {
-      if (mobs[mi].alive && !mobs[mi]._isBoss && !mobs[mi]._isDummy) aliveNonBoss++;
-    }
-    // Tick down each slot's pending respawn timers
-    for (var si = 0; si < _slotRespawns.length; si++) {
-      var pend = _slotRespawns[si];
-      if (!pend) continue;
-      for (var ri = pend.length - 1; ri >= 0; ri--) {
-        pend[ri].timer -= dt;
-        if (pend[ri].timer <= 0) {
-          pend.splice(ri, 1);
-          if (aliveNonBoss < MAX_MOBS) {
-            spawnMob(si); // spawn directly into this slot
-            aliveNonBoss++;
-          }
-        }
-      }
-      if (pend.length === 0) _slotRespawns[si] = null;
-    }
-  }
-  // Boss timer
-  if (mapData && mapData.boss && !bossAlive) {
-    bossTimer += dt;
-    if (bossTimer >= mapData.boss.interval) {
-      spawnBoss();
-    }
-  }
-
-  // Projectiles
-  for (var i = projectiles.length - 1; i >= 0; i--) {
-    var p = projectiles[i];
-    // ── Homing: steer toward projectile's assigned target ──
-    var tgt = p.noHoming ? null : (p.target || targetMob); // fallback to current targetMob
-    if (tgt && tgt.alive && tgt.go) {
-      var toTarget = tgt.go.position.clone().sub(p.go.position);
-      if (toTarget.length() > 0.01) {
-        toTarget.normalize();
-        p.dir = p.dir.clone().multiplyScalar(0.3).add(toTarget.clone().multiplyScalar(0.7)).normalize();
-      }
-    }
-    p.go.position.add(p.dir.clone().multiplyScalar(p.spd * dt));
-    // ── Rotate arrows and spells to face movement direction ──
-    if (p.go.userData._isArrow || p.go.userData._isSpell) {
-      var lookTarget = p.go.position.clone().add(p.dir);
-      p.go.lookAt(lookTarget);
-    }
-    var hit = false;
-    // Hit targeted mob first (priority), then nearest
-    if (p.target && p.target.alive && p.go.position.distanceTo(p.target.go.position) < 1.5) {
-      dmgMob(p.target, p.dmg, p.elem, { crit: p.crit, proc: true }); if (p.status) applyStatus(p.target, p.status, 3); hit = true;
-      if (p.crit) addShake(0.15);
-    } else {
-      mobs.forEach(function(m) {
-        if (!m.alive || hit || m._isDummy || m === p.target) return;
-        if (p.go.position.distanceTo(m.go.position) < 1.2) { dmgMob(m, p.dmg, p.elem, { crit: p.crit, proc: true }); if (p.status) applyStatus(m, p.status, 3); hit = true; }
-      });
-    }
-    if (hit || gameTime - p.sp > 3) { scene.remove(p.go); projectiles.splice(i, 1); }
-  }
+  tickProjectiles(dt);
 
   // Loot pickup (auto-pickup with toggle)
   if (P.go) {
-    var pickupRadius = autoPickup ? 3.5 : 1.5;
+    var pickupRadius = autoPickup && !P.dead ? 3.5 : 0;
     for (var j = worldLoot.length - 1; j >= 0; j--) {
       var l = worldLoot[j];
       // Despawn old loot so the map floor doesn't fill with permanent drops
       if (gameTime - (l.sp || 0) > (l.chest ? 300 : 120)) {
-        scene.remove(l.go);
-        if (l.ring) scene.remove(l.ring);
-        if (l.beam) scene.remove(l.beam);
+        disposeObject(l.go);
+        if (l.ring) disposeObject(l.ring);
+        if (l.beam) disposeObject(l.beam);
         worldLoot.splice(j, 1);
         continue;
       }
@@ -755,85 +542,16 @@ function update(dt) {
         if (addInv(l.it)) {
           addLog(l.chest ? 'Opened ' + l.it.n + ' from a chest!' : 'Picked up ' + l.it.n);
           if (l.chest && l.bonusGold) { gold += l.bonusGold; addLog('💰 +' + l.bonusGold + ' from the chest!'); updateHUD(); }
-          scene.remove(l.go);
-          if (l.ring) scene.remove(l.ring);
-          if (l.beam) scene.remove(l.beam);
+          disposeObject(l.go);
+          if (l.ring) disposeObject(l.ring);
+          if (l.beam) disposeObject(l.beam);
           worldLoot.splice(j, 1);
         }
       }
     }
   }
 
-  // HP & Mana regen
-  P.hp = Math.min(P.mhp, P.hp + 3 * dt);
-  P.mana = Math.min(P.mmana, P.mana + 1.5 * dt);
-
-  // Buff timers
-  if (P.buffs && P.buffs.length > 0) {
-    for (var bi = P.buffs.length - 1; bi >= 0; bi--) {
-      P.buffs[bi].timer -= dt;
-      if (P.buffs[bi].timer <= 0) { P.buffs.splice(bi, 1); recalc(); }
-    }
-    updateBuffsDisplay();
-  }
-
-  // Player debuff timers
-  if (P.debuffs && P.debuffs.length > 0) {
-    for (var dbi = P.debuffs.length - 1; dbi >= 0; dbi--) {
-      var pdb = P.debuffs[dbi];
-      pdb.timer -= dt;
-      if (pdb.type === 'poison' || pdb.type === 'burn') {
-        pdb.ticker -= dt;
-        if (pdb.ticker <= 0) {
-          pdb.ticker = pdb.interval;
-          P.hp -= pdb.dmg;
-          dmgNum(P.go.position.clone().add(new THREE.Vector3(0, 2, 0)), pdb.dmg, pdb.type === 'burn' ? 'fire' : null);
-          addDmgTaken(pdb.dmg + ' ' + (pdb.type === 'burn' ? '🔥' : '☠️') + ' tick');
-          updateHUD();
-          if (P.hp <= 0) playerDied();
-        }
-      }
-      if (pdb.type === 'freeze') P._frozen = true;
-      if (pdb.type === 'stun') P._stunned = true;
-      if (pdb.timer <= 0) { P.debuffs.splice(dbi, 1); }
-    }
-    if (P.debuffs.length === 0) { P._frozen = false; P._stunned = false; }
-  } else {
-    P._frozen = false; P._stunned = false;
-  }
-  updateStatusBar();
-
-  // ── Mob status effects ──
-  for (var si = 0; si < mobs.length; si++) {
-    var m = mobs[si];
-    if (!m.alive || !m._status || m._isDummy) continue;
-    var frozen = false, stunned = false;
-    for (var sti = m._status.length - 1; sti >= 0; sti--) {
-      var st = m._status[sti];
-      st.timer -= dt;
-      if (st.type === 'poison' || st.type === 'burn') {
-        st.ticker -= dt;
-        if (st.ticker <= 0) { st.ticker = st.interval; dmgMob(m, st.dmg); dmgNum(m.go.position.clone().add(new THREE.Vector3(0, 2, 0)), st.dmg, st.type === 'poison' ? null : 'fire'); }
-      }
-      if (st.type === 'freeze') frozen = true;
-      if (st.type === 'stun') stunned = true;
-      if (st.timer <= 0) {
-        m._status.splice(sti, 1);
-        // Reset visual
-        if (m.go && m.go.children) {
-          for (var ci2 = 0; ci2 < m.go.children.length; ci2++) {
-            var c2 = m.go.children[ci2];
-            if (c2.material && c2.material._origEmissive !== undefined) {
-              c2.material.emissive.set(c2.material._origEmissive);
-              c2.material.emissiveIntensity = 0;
-            }
-          }
-        }
-      }
-    }
-    m._frozen = frozen;
-    m._stunned = stunned;
-  }
+  updateBuffsDisplay(); updateStatusBar();
 
   // Target UI + selection ring + floating marker
   if (targetMob && targetMob.alive) {
@@ -846,6 +564,7 @@ function update(dt) {
       targetMob.selRing.rotation.x = -Math.PI / 2;
       scene.add(targetMob.selRing);
     }
+    targetMob.selRing.scale.setScalar(Math.max(1,monsterReach(targetMob)/.6));
     targetMob.selRing.position.copy(targetMob.go.position);
     targetMob.selRing.position.y = 0.08;
     if (!targetMob.tgtMarker) {
@@ -857,7 +576,7 @@ function update(dt) {
       scene.add(targetMob.tgtMarker);
     }
     targetMob.tgtMarker.position.copy(targetMob.go.position);
-    targetMob.tgtMarker.position.y = targetMob.go.position.y + 2.6 + Math.sin(Date.now() * 0.006) * 0.12;
+    targetMob.tgtMarker.position.y = targetMob.go.position.y + (targetMob.go.userData.barHeight||2.6)*targetMob.go.scale.y + Math.sin(Date.now() * 0.006) * 0.12;
   } else {
     clearSelRing(targetMob);
   }
@@ -865,7 +584,7 @@ function update(dt) {
   // NPC name labels
   mapObs.npcs.forEach(function(n) {
     if (n.userData.label && n.userData.nd) {
-      var wp = new THREE.Vector3(n.userData.nd.p[0], n.userData.nd.p[1] + 2.5, n.userData.nd.p[2]);
+      var wp = n.position.clone();wp.y+=n.userData.labelHeight||3;
       wp.project(camera);
       n.userData.label.style.left = ((wp.x * 0.5 + 0.5) * window.innerWidth) + 'px';
       n.userData.label.style.top  = ((-wp.y * 0.5 + 0.5) * window.innerHeight) + 'px';
@@ -877,7 +596,7 @@ function update(dt) {
   for (var fi = _fx.length - 1; fi >= 0; fi--) {
     var fx = _fx[fi];
     fx.t += dt;
-    if (fx.t >= fx.life) { scene.remove(fx.mesh); _fx.splice(fi, 1); continue; }
+    if (fx.t >= fx.life) { disposeObject(fx.mesh); _fx.splice(fi, 1); continue; }
     fx.mesh.position.addScaledVector(fx.v, dt);
     fx.v.y -= 7 * dt; // gravity
     fx.mesh.scale.setScalar(Math.max(0.05, 1 - fx.t / fx.life));
@@ -890,21 +609,10 @@ function update(dt) {
   }
 
   // ── Boss HP bar ──
-  var bossMob = null;
-  for (var bi = 0; bi < mobs.length; bi++) {
-    if (mobs[bi]._isBoss && mobs[bi].alive) { bossMob = mobs[bi]; break; }
-  }
-  if (bossMob) {
-    var bossWrap = document.getElementById('boss-bar-wrap');
-    if (bossWrap && bossWrap.style.display === 'none' && typeof showBossBar === 'function') {
-      showBossBar(bossMob.def.n, bossMob.mhp);
-    }
-    if (typeof updateBossBar === 'function') updateBossBar(bossMob.hp, bossMob.mhp);
-  } else {
-    if (typeof hideBossBar === 'function') hideBossBar();
-  }
+  updateWarKillfeed();
 
   if (typeof checkReachQuest === 'function') checkReachQuest();
+  tickGuildContract();
   if (typeof tickAuction === 'function') tickAuction();
 
   // ── Set aura (full item-set bonus glow around the hero) ──
@@ -927,58 +635,14 @@ function update(dt) {
       au.material.opacity = 0.35 + Math.sin(performance.now() / 380) * 0.15;
       if (au.material.color.getHex() !== setB.set.clr) au.material.color.set(setB.set.clr);
     } else if (P.go.userData._setAura) {
-      P.go.remove(P.go.userData._setAura);
+      disposeObject(P.go.userData._setAura);
       P.go.userData._setAura = null;
     }
   }
 
-  // ── Weapon burn (upgrade +7 elemental flames, scales with level) ──
-  if (P.go && typeof equip !== 'undefined' && equip.weapon1 && (equip.weapon1.upg || 0) >= 7) {
-    var wu = equip.weapon1;
-    var wg = null;
-    for (var wci = 0; wci < P.go.children.length; wci++) {
-      var wch = P.go.children[wci];
-      if (wch.userData && wch.userData._gear === 'weapon') { wg = wch; break; }
-    }
-    if (wg) {
-      if (!wg.userData._burnFx) {
-        var encKey = (typeof itemEnchant === 'function') ? itemEnchant(wu) : 'flame';
-        var eInfo = (typeof ENCHANTS !== 'undefined' && ENCHANTS[encKey]) ? ENCHANTS[encKey] : ENCHANTS.flame;
-        wg.traverse(function(o) {
-          if (o.material && o.material.emissive && o.material.emissive.set) {
-            o.material.emissive.set(eInfo.clr);
-            o.material.emissiveIntensity = Math.min(1.6, 0.35 + ((wu.upg || 7) - 6) * 0.22);
-          }
-        });
-        var fc = wu.upg >= 11 ? 3 : (wu.upg >= 9 ? 2 : 1);
-        var fg = new THREE.Group();
-        for (var f = 0; f < fc; f++) {
-          var cone = new THREE.Mesh(
-            new THREE.ConeGeometry(0.09, 0.34, 5),
-            new THREE.MeshBasicMaterial({ color: eInfo.clr, transparent: true, opacity: 0.85, depthWrite: false })
-          );
-          cone.position.set((f - (fc - 1) / 2) * 0.13, 1.05, 0);
-          cone.userData = { _burnFlame: true, baseY: cone.position.y, phase: f * 1.3 };
-          fg.add(cone);
-        }
-        wg.add(fg);
-        wg.userData._burnFx = fg;
-      }
-      var tNow = performance.now() / 1000;
-      var fg = wg.userData._burnFx;
-      for (var fi = 0; fi < fg.children.length; fi++) {
-        var cone = fg.children[fi];
-        if (!cone.userData || !cone.userData._burnFlame) continue;
-        var ph = cone.userData.phase || 0;
-        cone.scale.setScalar(0.7 + Math.sin(tNow * 8 + ph) * 0.3);
-        cone.position.y = cone.userData.baseY + Math.sin(tNow * 5 + ph) * 0.08;
-        cone.material.opacity = 0.6 + Math.sin(tNow * 9 + ph) * 0.25;
-      }
-    }
-  }
+  tickEnvironment(dt); tickVisualEffects(dt);
 
-  updateHUD();
-  drawMinimap();
+  if(Math.floor(gameTime*10)!==Math.floor((gameTime-dt)*10)) { updateHUD(); drawMinimap(); }
 }
 
 function animate() {
@@ -1000,71 +664,12 @@ function animate() {
 }
 
 // ── Mob AoE attack (telegraphed: warning ring, then damage) ──
-function mobAoE(m) {
-  var pos = m.go.position.clone();
-  var range = 4 + (m.def.diff || 1);
-  if (m._isBoss) range += 2;
-
-  // Telegraph ring (visible warning before damage)
-  var ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.3, range, 32),
-    new THREE.MeshBasicMaterial({ color: m._isBoss ? 0xff2200 : 0xff6600, side: THREE.DoubleSide, transparent: true, opacity: 0.4 })
-  );
-  ring.rotation.x = -Math.PI / 2;
-  ring.position.set(pos.x, 0.1, pos.z);
-  scene.add(ring);
-
-  var delay = m._isBoss ? 900 : 650; // ms
-
-  // Cast wind-up animation + charge visual before the AoE lands
-  playAnim(m.go, 'cast', { clr: m._isBoss ? 0xff2200 : 0xff6600, dur: delay / 1000 });
-  showCastCharge(pos, m._isBoss ? 0xff2200 : 0xff6600, delay / 1000);
-
-  var t0 = performance.now();
-  function pulse() {
-    var el = performance.now() - t0;
-    if (el >= delay) { scene.remove(ring); return; }
-    var p = el / delay;
-    ring.scale.set(0.5 + p * 0.5, 1, 0.5 + p * 0.5);
-    ring.material.opacity = 0.3 + p * 0.55;
-    requestAnimationFrame(pulse);
-  }
-  pulse();
-
-  // Apply damage after telegraph delay
-  setTimeout(function() {
-    if (!m.alive) return;
-    applyMobAoE(m, pos, range);
-  }, delay);
+function mobAoE(m) { startMonsterHazard(m,m.targetActor||P); }
+function applyMobAoE(m,pos,range) {
+  if(!m.alive||!mobs.includes(m))return;
+  [P].concat(companions).filter(a=>a.go&&a.map===P.map&&actorAlive(a)&&planarDistance(a.go.position,pos)<range).forEach(a=>damageActor(a,m.def.atk,m.def.element,m));
 }
 
-function applyMobAoE(m, pos, range) {
-  var aoeDmg = Math.floor((m.def.atk || 20) * 0.6);
-  if (P.go && !P.dead && P.go.position.distanceTo(pos) < range) {
-    var playerDmg = Math.max(1, Math.floor(aoeDmg - P.def * 0.25));
-    var paoeTaken = Math.ceil(playerDmg * (1 + (P.dmgTaken || 0)));
-    P.hp -= paoeTaken;
-    _lastHitBy = m.def.n; _lastHitDmg = paoeTaken;
-    addDmgTaken(playerDmg + ' ← ' + m.def.n + ' AoE');
-    dmgNum(P.go.position.clone().add(new THREE.Vector3(0, 2, 0)), playerDmg, 'fire');
-    addShake(0.25);
-    updateHUD();
-    if (P.hp <= 0) playerDied();
-  }
-  for (var ai = 0; ai < companions.length; ai++) {
-    var ac = companions[ai];
-    if (!ac.go || ac.alive === false || ac.map !== P.map) continue;
-    if (ac.go.position.distanceTo(pos) < range) {
-      var aiDmg = Math.max(1, Math.floor(aoeDmg - ac.def * 0.25));
-      var aaoeTaken = Math.ceil(aiDmg * (1 + (ac.dmgTaken || 0)));
-      ac.hp -= aaoeTaken;
-      dmgNum(ac.go.position.clone().add(new THREE.Vector3(0, 2, 0)), aiDmg, 'fire');
-      if (ac.hp <= 0) aiDied(ac);
-    }
-  }
-}
-
-// ── Particle explosion (gibs on kill) ──
 function spawnExplosion(pos, color, count, spd) {
   count = count || 10;
   spd = spd || 4;
@@ -1091,9 +696,9 @@ function pickupNearby() {
       if (addInv(l.it)) {
         picked++;
         if (l.chest && l.bonusGold) { gold += l.bonusGold; addLog('💰 +' + l.bonusGold + ' from the chest!'); }
-        scene.remove(l.go);
-        if (l.ring) scene.remove(l.ring);
-        if (l.beam) scene.remove(l.beam);
+        disposeObject(l.go);
+        if (l.ring) disposeObject(l.ring);
+        if (l.beam) disposeObject(l.beam);
         worldLoot.splice(j, 1);
       }
     }
@@ -1101,64 +706,109 @@ function pickupNearby() {
   addLog(picked > 0 ? '🧲 Picked up ' + picked + ' item' + (picked > 1 ? 's' : '') : 'No loot nearby.');
 }
 
+// Bounded navigation cache. Targets behind scenery must not stall the bot forever.
+var _botNavigation={epoch:-1,paths:[],blocked:new Map(),nextPlan:0,target:null};
+function botWalkPath(target) {
+  var cell=1.25,start=P.go.position,range=Math.max(1,basicRange(P)+monsterReach(target)-0.55),anchor=_botAnchor||start;
+  var open=[],seen=new Map(),closed=new Set();
+  function key(x,z) { return x+','+z; }
+  function point(x,z) { return new THREE.Vector3(x*cell,0.05,z*cell); }
+  function valid(p) { return validWalkPoint(p,.55,P)&&planarDistance(p,anchor)<=botMoveRadius; }
+  function node(x,z,g,parent) { var p=point(x,z); return {x,z,g,parent,p,f:g+Math.max(0,planarDistance(p,target.go.position)-range)}; }
+  var first=node(Math.round(start.x/cell),Math.round(start.z/cell),0,null);first.p=start.clone();open.push(first);seen.set(key(first.x,first.z),0);
+  for(var visited=0;open.length&&visited<1200;visited++) {
+    open.sort((a,b)=>b.f-a.f);var current=open.pop(),id=key(current.x,current.z);if(closed.has(id))continue;closed.add(id);
+    if(planarDistance(current.p,target.go.position)<=range&&hasLineOfSight(current.p,target.go.position)) {
+      var path=[];for(var step=current;step.parent;step=step.parent)path.unshift(step.p);return path;
+    }
+    for(var dx=-1;dx<=1;dx++)for(var dz=-1;dz<=1;dz++) {
+      if(!dx&&!dz)continue;
+      var x=current.x+dx,z=current.z+dz,k=key(x,z),p=point(x,z);
+      if(closed.has(k)||!valid(p)||!hasLineOfSight(current.p,p))continue;
+      if(dx&&dz&&(!valid(point(x,current.z))||!valid(point(current.x,z))))continue;
+      var g=current.g+Math.hypot(dx,dz)*cell;if(seen.has(k)&&seen.get(k)<=g)continue;
+      seen.set(k,g);open.push(node(x,z,g,current));
+    }
+  }
+  return null;
+}
 // ── Autobot AI ──
+function botSupportAction(enemy) {
+  var choices=[];
+  for(var s of P.skills) {
+    var ally=s.revive||s.dmgMult<0||s.allyTarget?skillPlayerTarget(s):null;
+    if(s.revive) { if(skillReady(P,s,ally)&&(_healingReservations.get(ally)||0)<=gameTime)choices.push({s,ally,score:150}); }
+    else if(s.dmgMult<0&&ally&&skillReady(P,s,ally)&&(_healingReservations.get(ally)||0)<=gameTime) {
+      var useful=healingRecipients(P,s,ally).reduce((sum,a)=>sum+Math.min(a.mhp-a.hp,P.atk*Math.abs(s.dmgMult)),0);
+      if(ally.hp/ally.mhp<.8&&useful>P.atk*.4)choices.push({s,ally,score:60+100*(1-ally.hp/ally.mhp)});
+    } else if(enemy&&s.type==='buff') {
+      var recipient=s.allyTarget?ally:P;
+      if(!recipient||!skillReady(P,s,s.allyTarget?recipient:enemy)||(recipient.buffs||[]).some(b=>b.source===s.name||s.buffGroup&&b.group===s.buffGroup))continue;
+      if(s.buffGroup!=='guard'||recipient.hp/recipient.mhp<.8)choices.push({s,ally:s.allyTarget?recipient:enemy,score:25});
+    } else if(enemy&&s.type==='stealth'&&P._stealthUntil<=gameTime&&skillReady(P,s,enemy))choices.push({s,ally:enemy,score:30});
+  }
+  var emergency=P.ultimateSkill;
+  if(emergency?.friendlyUltimate&&alliesOf(P).filter(a=>a.hp/a.mhp<.45).length>=2&&skillReady(P,emergency,null))choices.push({s:emergency,ally:null,score:200});
+  choices.sort((a,b)=>b.score-a.score);
+  var pick=choices[0];
+  if(!pick||!actorCastSkill(P,pick.s,pick.ally))return false;
+  if(pick.s.revive)_healingReservations.set(pick.ally,gameTime+2);
+  if(pick.s.dmgMult<0)healingRecipients(P,pick.s,pick.ally).forEach(a=>_healingReservations.set(a,gameTime+.8));
+  return true;
+}
+function manualMovementActive() {
+  return moveInput.length()>.05||['w','a','s','d','arrowup','arrowleft','arrowdown','arrowright'].some(k=>keys[k]);
+}
+function recenterBotAfterManualMove() {
+  var nav=_botNavigation;
+  if(targetMob===nav.target) { clearSelRing(targetMob);targetMob=null; }
+  _botAnchor=P.go.position.clone(); nav.epoch=mapEpoch; nav.target=null; nav.paths=[]; nav.nextPlan=0; nav.blocked.clear();
+}
 function tickBot(dt) {
-  if (!P.go || P._frozen || P._stunned) return;
+  if(P.map==='warfront') { updateAutobotAvailability(); return; }
+  if (!P.go || P.dead || P._frozen || P._stunned) return;
+  if(manualMovementActive()) { recenterBotAfterManualMove(); return; }
+  var nav=_botNavigation;
+  if(nav.epoch!==mapEpoch) { nav.epoch=mapEpoch;nav.target=null;nav.paths=[];nav.blocked.clear();nav.nextPlan=0;_botAnchor=P.go.position.clone(); }
   // Use potions when low (configurable thresholds)
   if (P.hp < P.mhp * botHPThreshold && hpPotions > 0) {
-    useBestHPPotion(); addLog('🤖 Used HP Potion');
+    useBestHPPotion();
   }
   if (P.mana < P.mmana * botMPThreshold && mpPotions > 0) {
-    useBestMPPotion(); addLog('🤖 Used MP Potion');
+    useBestMPPotion();
   }
+  if(botSupportAction(null))return;
 
-  // Find nearest alive mob within move radius
-  var nearest = null, nearestDist = 999;
-  for (var i = 0; i < mobs.length; i++) {
-    if (!mobs[i].alive || mobs[i]._isDummy) continue;
-    var d = P.go.position.distanceTo(mobs[i].go.position);
-    if (_botAnchor && d > botMoveRadius) continue; // respect move radius
-    if (d < nearestDist) { nearestDist = d; nearest = mobs[i]; }
-  }
-  if (!nearest) return;
-
-  // Target it
+  nav.blocked.forEach((until,m)=>{if(!m.alive||until<=gameTime||!mobs.includes(m))nav.blocked.delete(m);});
+  var candidates=mobs.filter(m=>m.alive&&!m._isDummy&&warDamageAllowed(P,m)&&!nav.blocked.has(m)&&planarDistance(_botAnchor,m.go.position)<=botMoveRadius&&
+    (botCanMove||(combatDistance(P,m)<=basicRange(P)&&hasLineOfSight(P.go.position,m.go.position))));
+  candidates.sort((a,b)=>(actorDistance(P,a)+(hasLineOfSight(P.go.position,a.go.position)?0:6))-(actorDistance(P,b)+(hasLineOfSight(P.go.position,b.go.position)?0:6)));
+  var nearest=candidates.includes(nav.target)?nav.target:candidates[0];
+  if(!nearest) { if(targetMob===nav.target) { clearSelRing(targetMob);targetMob=null; }nav.target=null;return; }
+  if(nav.target!==nearest) { nav.paths=[];nav.nextPlan=0;nav.target=nearest; }
   if (targetMob !== nearest) {
     clearSelRing(targetMob);
     targetMob = nearest;
   }
 
-  var dist = P.go.position.distanceTo(nearest.go.position);
-  var isRanged = (PCLS === CLASSES.mage || PCLS === CLASSES.priest || PCLS === CLASSES.archer);
-  var engageDist = isRanged ? 7.5 : 2.5;
-
-  // Run toward mob if too far (respect move toggle)
-  if (dist > engageDist && botCanMove) {
-    var dir = nearest.go.position.clone().sub(P.go.position).normalize();
-    P.go.position.x += dir.x * P.spd * dt;
-    P.go.position.z += dir.z * P.spd * dt;
-    if (dir.length() > 0.01) P.go.rotation.y = Math.atan2(dir.x, dir.z);
-  } else if (dist <= engageDist) {
-    // Close enough — attack!
-    basicAtk();
-    // Use the STRONGEST skill off cooldown (not just first available)
-    var bestS = -1, bestDmg = -1;
-    for (var s = 0; s < P.cds.length; s++) {
-      var sk = P.skills[s];
-      if (P.cds[s] <= 0 && P.mana >= sk.mana && sk.dmgMult > 0) {
-        if ((sk.dmgMult || 0) > bestDmg) { bestDmg = sk.dmgMult; bestS = s; }
-      }
+  var dist=combatDistance(P,nearest),visible=hasLineOfSight(P.go.position,nearest.go.position);
+  if(dist>basicRange(P)||!visible) {
+    if(!botCanMove||P._casting)return;
+    if(visible&&(!nav.paths||!nav.paths.length)&&moveActor(P,nearest.go.position,dt,P.spd))return;
+    if(gameTime>=nav.nextPlan) {
+      nav.paths=botWalkPath(nearest);nav.nextPlan=gameTime+1;
+      if(!nav.paths) { nav.blocked.set(nearest,gameTime+4);nav.target=null;return; }
     }
-    if (bestS >= 0) castSkill(bestS);
-    // Fire the ultimate when it's ready and worth it (3+ mobs nearby)
-    if (P.ultimateSkill && P.lv >= P.ultimateSkill.lvlReq && P.ultimateCd <= 0 && P.mana >= P.ultimateSkill.mana) {
-      var nearby = 0;
-      for (var nm = 0; nm < mobs.length; nm++) {
-        if (mobs[nm].alive && !mobs[nm]._isDummy && P.go.position.distanceTo(mobs[nm].go.position) <= (P.ultimateSkill.range || 12)) nearby++;
-      }
-      if (nearby >= 3) castUltimate();
-    }
+    while(nav.paths&&nav.paths.length&&planarDistance(P.go.position,nav.paths[0])<.3)nav.paths.shift();
+    if(nav.paths&&nav.paths[0])moveActor(P,nav.paths[0],dt,P.spd);
+    return;
   }
+  var ultimate=P.ultimateSkill;
+  if(botSupportAction(nearest))return;
+  if(ultimate&&skillReady(P,ultimate,nearest)&&(nearest._isBoss||mobs.filter(m=>m.alive&&!m._isDummy&&planarDistance(skillCenter(P,ultimate,nearest),m.go.position)<(ultimate.range||12)).length>=3)&&castUltimate())return;
+  var skills=P.skills.map((s,i)=>({s,i})).filter(o=>o.s.dmgMult>0&&skillReady(P,o.s,nearest)).sort((a,b)=>b.s.dmgMult-a.s.dmgMult);
+  if(skills[0]&&castSkill(skills[0].i))return;
+  basicAtk();
 }
 function drawMinimap() {
   var c = document.getElementById('minimap');
@@ -1180,6 +830,14 @@ function drawMinimap() {
   ctx.strokeStyle = 'rgba(255,255,255,0.28)';
   ctx.lineWidth = 1.5;
   ctx.strokeRect(cx - half, cy - half, half * 2, half * 2);
+
+  // Use the same world positions as the town scene, so layout edits stay aligned.
+  if(P.map==='town') {
+    ctx.fillStyle='rgba(171,158,126,.38)';
+    (mapData.buildings||[]).forEach(b=>ctx.fillRect(cx+(b[0]-2.5)/scale,cy+(b[1]-2)/scale,5/scale,4/scale));
+    ctx.strokeStyle='rgba(205,191,153,.25)';ctx.lineWidth=2;
+    mapObs.npcs.forEach(n=>{ctx.beginPath();ctx.moveTo(cx,cy+2/scale);ctx.lineTo(cx+n.position.x/scale,cy+n.position.z/scale);ctx.stroke();});
+  }
 
   // Subtle grid
   ctx.strokeStyle = 'rgba(255,255,255,0.05)';
@@ -1204,11 +862,17 @@ function drawMinimap() {
       dot(cx + pp[0] / scale, cy + pp[2] / scale, 5, pd.kind === 'dungeon' ? '#aa44ff' : '#4488ff', pd.kind === 'dungeon' ? '#220033' : '#001122');
     }
   }
+  if(P.map==='warfront'){
+    ctx.fillStyle='#d7a94635';ctx.strokeStyle='#e9c66a';ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,34/scale,0,Math.PI*2);ctx.fill();ctx.stroke();
+    for(var slot of mapData.slots||[])dot(cx+slot.p[0]/scale,cy+slot.p[2]/scale,slot.bowl?2:1.5,slot.bowl?'#ffdc83':'#bca377');
+    ctx.font='bold 9px Arial';ctx.fillStyle='#ffe0a0';ctx.textAlign='center';ctx.fillText('BOWL',cx,cy-36/scale);
+    for(var base of [-WAR_BASE_X,WAR_BASE_X]){ctx.fillStyle=base<0?'#478fea44':'#df594244';ctx.beginPath();ctx.arc(cx+base/scale,cy,WAR_BASE_RADIUS/scale,0,Math.PI*2);ctx.fill();}}
+  companions.filter(a=>a.alive&&a.map===P.map&&!partyMembers.includes(companions.indexOf(a))).forEach(a=>dot(cx+a.go.position.x/scale,cy+a.go.position.z/scale,2.7,'#6ccbe3'));
   // Mobs (orange, red for bosses) — spread across the whole map
   for (var j = 0; j < mobs.length; j++) {
     if (!mobs[j].alive) continue;
     var mp = mobs[j].go.position;
-    dot(cx + mp.x / scale, cy + mp.z / scale, mobs[j]._isBoss ? 6 : 3.5, mobs[j]._isBoss ? '#ff4444' : '#ff8844', '#1a0a00');
+    dot(cx + mp.x / scale, cy + mp.z / scale, mobs[j]._isBoss ? 6 : 3.5, mobs[j]._warOrc?'#e25164':mobs[j]._isBoss ? '#ff4444' : '#ff8844', '#1a0a00');
   }
   // Player (green) with glow
   if (P.go) {
@@ -1225,7 +889,7 @@ function drawMinimap() {
     for (var ni = 0; ni < mapObs.npcs.length; ni++) {
       var nd = mapObs.npcs[ni].userData && mapObs.npcs[ni].userData.nd;
       if (!nd) continue;
-      var nx = cx + nd.p[0] / scale, ny = cy + nd.p[2] / scale;
+      var nx = cx + mapObs.npcs[ni].position.x / scale, ny = cy + mapObs.npcs[ni].position.z / scale;
       ctx.fillStyle = '#44dddd';
       ctx.beginPath();
       ctx.moveTo(nx, ny - 5); ctx.lineTo(nx + 5, ny); ctx.lineTo(nx, ny + 5); ctx.lineTo(nx - 5, ny);
@@ -1292,6 +956,11 @@ function drawMinimap() {
   ctx.font = 'bold 10px Arial';
   ctx.textAlign = 'left';
   ctx.fillText((mapData && mapData.name) ? mapData.name : '', cx - half + 4, cy - half + 11);
+  if(P.go) { ctx.font='9px Arial'; ctx.fillText('x '+Math.round(P.go.position.x)+'  z '+Math.round(P.go.position.z),cx-half+4,cy+half-4); }
+  var contract=guildProgress.activeContract;
+  if(contract&&contract.kind==='scout'&&contract.map===P.map&&contract.spots[contract.count]) {
+    var marker=contract.spots[contract.count]; dot(cx+marker[0]/scale,cy+marker[2]/scale,5,'#66ffff','#001122');
+  }
 }
 
 window.addEventListener('resize', function() {

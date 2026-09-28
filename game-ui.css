@@ -1,0 +1,339 @@
+:root{color-scheme:dark}
+#game-ui{z-index:20}
+#top-bar{top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right))}
+#skill-panel{bottom:max(16px,env(safe-area-inset-bottom));right:max(10px,env(safe-area-inset-right))}
+#adventure-tools{position:absolute;right:10px;top:65px;display:flex;gap:5px}
+#party-panel{top:115px!important;max-width:225px}
+#map-name{display:none}
+#adventure-tools button,#field-guide button{background:#192840;color:#e9f0ff;border:1px solid #6e829b;border-radius:7px;padding:10px;min-height:42px;cursor:pointer;font-size:13px}
+#field-guide{display:none;position:absolute;inset:7% max(5%,env(safe-area-inset-right)) 7% max(5%,env(safe-area-inset-left));max-width:650px;margin:auto;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;background:#0e1729f7;border:1px solid #b89953;border-radius:14px;padding:24px;color:#e9f0ff;z-index:60;font-size:14px;line-height:1.55}
+#field-guide h2{padding-right:65px;font-size:22px;color:#efd18a}
+#field-guide p{margin:14px 0}
+#field-guide button{margin:4px}
+#field-guide .guide-close{position:absolute;right:10px;top:10px}
+#field-guide button:disabled{opacity:0.45;cursor:default}
+.guide-row{border-top:1px solid #33445d;padding:8px 0}
+#npc-window,#upgrade-popup,#auction-popup,#inv-popup,#skill-tree-popup,#stash-popup,#char-popup{max-height:84dvh!important;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;max-width:94vw!important;min-width:min(280px,94vw)!important}
+#char-create{overflow:auto;padding:20px;touch-action:pan-y;justify-content:safe center}
+.pd-slot{font-size:10px!important}
+.inv-slot{font-size:10px!important;min-height:36px}
+.comparison-slot{border-top:1px solid #48566a;margin-top:7px;padding-top:7px;font-size:11px;line-height:1.5;color:#e6ddbd}
+.comparison-current{color:#a9b7cb;font-size:10px;margin:3px 0}
+#item-tooltip{max-height:90dvh;overflow:hidden}
+#party-panel .party-controls{position:sticky;top:0;background:#0e1b30;z-index:1;padding:3px;border-radius:5px}
+#party-panel .party-controls button{font-size:10px;min-height:30px;margin:1px;padding:3px}
+#map-name{top:222px}
+#quest-tracker{top:247px}
+@media(max-width:600px){
+ #top-bar{gap:4px}#hp-mp{max-width:130px}
+ #party-panel{top:112px!important;left:auto!important;right:8px!important;width:130px!important;max-height:42dvh;overflow:auto;touch-action:pan-y;background:#071329dd;padding:6px;border-radius:8px}
+ #party-panel button{min-height:32px}
+ #inv-popup{width:94vw!important;right:3vw!important;padding:14px}
+ .inv-slot{min-height:44px}
+
+ #quest-tracker{width:135px;font-size:10px}#map-name{width:135px}
+ #field-guide{inset:3%;padding:18px}#adventure-tools{top:66px}
+ #bottom-menu{left:8px!important;bottom:max(15px,env(safe-area-inset-bottom))!important;transform:none!important;width:160px;display:grid!important;grid-template-columns:1fr 1fr;gap:4px!important}
+ #bottom-menu button{min-height:42px;padding:8px 4px!important;font-size:12px!important}
+}
+@media(max-height:500px){
+ #char-create{justify-content:flex-start}.class-grid{grid-template-columns:repeat(5,1fr);max-width:90vw}.class-card{padding:6px}.class-card .icon{font-size:22px}
+ #party-panel{top:58px!important;max-height:46dvh;overflow:auto}
+ #quest-tracker{top:60px;width:145px}#map-name{top:auto;bottom:8px}#minimap{display:block}
+ #adventure-tools{top:55px;right:180px}#field-guide{inset:3%}
+}
+
+/* Save transfer works before choosing a class and on narrow phone screens. */
+#save-transfer{position:fixed;inset:4% max(3%,env(safe-area-inset-right)) 4% max(3%,env(safe-area-inset-left));max-width:620px;margin:auto;z-index:120;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;background:#101d2afc;color:#e5f2f0;border:1px solid #90b8ad;border-radius:14px;padding:24px;line-height:1.55;box-shadow:0 10px 80px #000b}
+#save-transfer h2{padding-right:65px;font-size:22px;color:#c8e9db}
+#save-transfer p{margin:14px 0}
+#save-transfer button,#char-create>button:last-child{padding:10px 14px;min-height:44px;background:#213a43;color:#e5f2f0;border:1px solid #7a9c9b;border-radius:8px;margin:5px;cursor:pointer}
+#save-transfer .guide-close{position:absolute;right:8px;top:8px}
+#save-transfer label{display:block;margin-top:16px}
+#save-transfer input{display:block;max-width:100%;padding:12px 0}
+
+/* Touch-first inventory: inspect is separate from changing equipment. */
+.item-art{display:inline-block;vertical-align:middle;flex:none;max-width:100%;pointer-events:none}
+.item-art.enchanted{filter:drop-shadow(0 0 3px var(--item-glow))}
+.inv-slot,.pd-slot,.upg-slot{position:relative;isolation:isolate}
+.item-quantity,.item-rank,.item-lock{position:absolute;font:700 11px/1.2 system-ui;text-shadow:0 1px 3px #000;pointer-events:none;border-radius:3px;background:#081423c9;padding:1px 3px;z-index:1}
+.item-quantity{bottom:2px;right:2px;color:#fff}.item-rank{top:2px;right:2px;color:#ffdf91}.item-lock{top:2px;left:2px;color:#b8cbe2;font-size:9px}
+#inv-popup{width:760px!important;right:auto!important;left:50%;top:50%;transform:translate(-50%,-50%);padding:0;border:1px solid #78909f;background:linear-gradient(145deg,#172b37,#0c1825);box-shadow:0 20px 90px #000c;overflow:hidden;max-height:94dvh!important;z-index:55}
+.inventory-header{height:64px;display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-bottom:1px solid #3b5161;background:#142432}
+#inv-popup h3{font:600 19px/1.3 system-ui;text-align:left;color:#eee1c2;margin:0}#inv-gold{font-size:12px;color:#eacb80}
+#inv-popup #inv-close{width:auto;margin:0;background:#263c4c;border:1px solid #647883;padding:8px 14px;min-height:44px;font-size:13px}
+.inventory-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(270px,.9fr);height:min(570px,calc(94dvh - 66px));overflow:hidden}
+.inventory-storage{padding:12px;min-width:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+.inventory-tabs{display:flex;gap:6px;margin-bottom:10px}
+.inventory-tabs button,.inventory-toolbar button,.inventory-loadouts button,.inventory-actions button{border:1px solid #4b6577;background:#172b3d;color:#d6e3ed;border-radius:7px;min-height:44px;padding:9px 12px;font:600 12px/1.25 system-ui;cursor:pointer;touch-action:manipulation}
+.inventory-tabs button{flex:1}.inventory-tabs button[aria-selected=true]{color:#ffdf9e;border-color:#c39e62;background:#413826}
+#inv-popup .inv-grid{gap:5px;grid-template-columns:repeat(6,minmax(0,1fr))}
+#inv-popup .inv-slot{width:100%;min-width:0;min-height:44px;border-radius:7px;padding:2px;background:linear-gradient(145deg,#28404f99,#101a27)!important}
+#inv-popup .inv-slot .item-art{width:100%;height:100%;max-height:55px}
+#paperdoll{width:100%;height:auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;background:none;margin:0}
+#paperdoll .pd-slot{position:relative;inset:auto;transform:none;width:100%;height:70px;min-height:44px;border-radius:7px;flex-direction:column;padding:2px 2px 16px}
+#paperdoll .pd-slot:not(.filled) .item-art{opacity:.25}
+#paperdoll .pd-slot.selected{outline:2px solid #f0c040}
+.equipment-slot-label{position:absolute;bottom:3px;left:0;width:100%;font:10px/1.15 system-ui;color:#c4d3dd;white-space:nowrap}
+.inventory-toolbar{display:flex;gap:6px;margin-top:10px}.inventory-toolbar button{flex:1}
+.inventory-loadouts{font-size:12px;line-height:2;margin-top:10px;color:#c5d5dc}.inventory-loadouts summary{padding:10px;cursor:pointer}.inventory-loadouts button{margin:4px}
+#inv-selection{min-width:0;min-height:0;border-left:1px solid #3b5161;background:#08152288;display:flex;flex-direction:column;overflow:hidden}
+.item-details{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;flex:1;padding:16px;font:13px/1.6 system-ui;color:#c4d2df}
+.item-details>div:first-of-type{display:flex;align-items:center;gap:10px;font-size:16px!important;line-height:1.3}
+.item-details>div:first-of-type small{display:block;font-size:11px;margin-top:5px}
+.item-details>div:not(:first-of-type){font-size:12px!important;margin-bottom:5px!important}
+.equipped-location{font-size:11px;color:#8ed5b6;text-transform:uppercase;letter-spacing:1px;margin-bottom:8px}
+.inventory-hint{padding:25px 18px;color:#92a9ba;font:13px/1.8 system-ui}
+.inventory-actions{display:flex;flex-wrap:wrap;gap:6px;padding:10px;border-top:1px solid #3b5161;background:#122535;flex-shrink:0}
+.inventory-actions button:first-child{background:#d4b779;color:#172631;border-color:#f0d6a0}
+.inventory-actions button:disabled{opacity:.45;cursor:default}
+#inv-selection .comparison-slot{font-size:12px;line-height:1.65;margin-top:12px;padding-top:10px}
+#inv-selection .comparison-current{font-size:11px}
+#item-tooltip{max-width:290px!important;max-height:85dvh;overflow-y:auto}
+#loot-log{top:auto!important;bottom:205px!important;left:50%!important;transform:translateX(-50%);max-width:min(320px,85vw)!important;max-height:58px!important;padding:8px 12px!important;font-size:12px!important;line-height:1.4!important;background:#091726e8!important;border-radius:8px!important}
+#loot-log:empty,#loot-log[hidden]{display:none}
+#combat-log-panel{width:min(380px,94vw);padding:10px;max-height:65dvh;font-size:12px;background:#0a1724f5;z-index:54}
+#combat-log-panel h4{display:flex;align-items:center;justify-content:space-between;font-size:14px}
+#combat-log-panel h4 button{min-width:70px;min-height:44px;background:#243a4b;color:#dfebee;border:1px solid #687d8d;border-radius:6px}
+#combat-log-body{max-height:calc(65dvh - 75px);font-size:12px;line-height:1.65;touch-action:pan-y;overscroll-behavior:contain}
+@media(max-width:600px){
+ #inv-popup{width:96vw!important;max-width:96vw!important;left:2vw;right:auto!important;top:max(8px,env(safe-area-inset-top));bottom:max(8px,env(safe-area-inset-bottom));transform:none;height:auto;max-height:none!important}
+ .inventory-header{height:58px;padding:7px 12px}
+ .inventory-layout{display:flex;flex-direction:column;height:calc(100% - 58px)}
+ .inventory-storage{flex:0 0 auto;padding:8px;max-height:48%;overflow:auto}
+ #inv-selection{border-left:0;border-top:1px solid #3b5161;flex:1;min-height:140px}
+ .inventory-tabs{margin-bottom:7px}.inventory-toolbar{margin-top:6px}
+ #inv-popup .inv-grid{gap:4px}#inv-popup .inv-slot{aspect-ratio:1;max-height:56px}
+ .item-details{padding:10px 13px}.inventory-actions{padding:8px}
+ #minimap{display:block;width:112px;height:112px;top:max(70px,calc(env(safe-area-inset-top) + 62px))!important;left:max(8px,env(safe-area-inset-left))!important}
+ #quest-tracker{top:190px;left:8px;width:128px;font-size:10px;max-height:120px;overflow:hidden}
+ #top-bar{display:grid;grid-template-columns:1fr 36px 36px 36px 45px;gap:4px}
+ #hp-mp{grid-column:1/4;grid-row:1;max-width:none}#lvl-badge{grid-column:4;grid-row:1;font-size:11px;padding:3px}
+ #gold-display{grid-column:5;grid-row:1;font-size:9px!important}#quick-stats{display:none}
+ #save-btn{grid-column:2}#bot-btn{grid-column:3}#bot-settings-btn{grid-column:4}#combat-log-btn{grid-column:5}
+ #top-bar>button{grid-row:2;margin:0!important;min-height:40px;font-size:15px!important;padding:4px!important}
+ #status-bar{grid-column:1;grid-row:2;margin:0!important}
+ #adventure-tools{top:max(88px,calc(env(safe-area-inset-top) + 80px));right:max(8px,env(safe-area-inset-right))}
+ #party-panel{top:142px!important;max-height:30dvh}
+ #buffs-display{top:315px!important;left:8px!important}
+}
+@media(max-height:500px) and (min-width:601px){
+ #party-panel{max-height:max(70px,calc(100dvh - 300px))!important}
+ #minimap{display:block;width:106px;height:106px;top:max(55px,env(safe-area-inset-top))!important;left:max(8px,env(safe-area-inset-left))!important}
+ #quest-tracker{top:165px;left:max(8px,env(safe-area-inset-left));width:110px;max-height:55px;overflow:hidden;font-size:9px}
+ #inv-popup{width:90vw!important;max-height:96dvh!important}
+ .inventory-header{height:50px}.inventory-layout{height:calc(96dvh - 52px);grid-template-columns:1fr 1fr}
+ .inventory-storage{padding:8px}#inv-popup .inv-slot .item-art{max-height:42px}#inv-popup .inv-slot{max-height:46px}
+ #paperdoll .pd-slot{height:57px}.inventory-tabs{margin-bottom:5px}.inventory-toolbar{margin-top:5px}
+ #buffs-display{top:165px!important;left:125px!important}
+ #combat-log-panel{left:125px;max-height:80dvh}#combat-log-body{max-height:calc(80dvh - 75px)}
+}
+
+/* Keep the playfield clear; rewards remain available in the combat log. */
+#combo-display{display:none!important}
+#loot-log{left:max(8px,env(safe-area-inset-left))!important;right:auto;bottom:160px!important;transform:none;width:170px;max-height:36px!important;overflow:hidden;font-size:10px!important;padding:5px 7px!important}
+#adventure-tools{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));gap:3px}
+#adventure-tools button{padding:6px 8px;min-height:36px;font-size:11px}
+#top-bar{right:240px}
+#target-ui{top:64px;left:50%;transform:translateX(-50%);width:190px;max-width:28vw;font-size:11px;padding:4px 8px;line-height:1.35;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#target-ui *{font-size:inherit!important}#target-ui br{display:none}
+
+
+@media(max-width:600px){
+ #top-bar{right:8px}#adventure-tools{top:max(88px,calc(env(safe-area-inset-top) + 80px));right:8px}#adventure-tools button{min-height:40px;padding:5px 7px;font-size:10px}
+ #target-ui{top:auto;bottom:166px;left:8px;transform:none;width:145px;max-width:42vw;font-size:10px}
+
+ #loot-log{bottom:205px!important;width:145px}
+}
+@media(max-height:500px) and (min-width:601px){
+ #adventure-tools{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}
+ #target-ui{top:58px;width:180px}
+}
+
+.target-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#target-ui span{display:block}
+
+
+/* Landscape controls and shared town-service surfaces. Native taps respect swipes. */
+:root{--ui-left:max(12px,env(safe-area-inset-left));--ui-right:max(12px,env(safe-area-inset-right));--ui-top:max(8px,env(safe-area-inset-top));--ui-bottom:max(20px,calc(env(safe-area-inset-bottom) + 12px))}
+body{touch-action:manipulation}body>canvas{touch-action:none}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:2px solid #f6d491;outline-offset:2px}
+#top-bar{z-index:21;pointer-events:none;gap:5px;left:var(--ui-left);right:calc(var(--ui-right) + 195px)}
+#top-bar>button,#adventure-tools button{pointer-events:auto;min-width:44px;min-height:44px;border-radius:9px!important;margin-left:0!important;padding:7px!important;font-size:16px!important;flex-shrink:0;box-shadow:0 3px 12px #0005}
+#hp-mp{min-width:85px}#adventure-tools{z-index:21;right:var(--ui-right)}
+#adventure-tools button{font-size:11px!important;padding:7px 9px!important}
+#status-bar{pointer-events:none}#target-ui{pointer-events:none}
+#npc-window,#upgrade-popup,#auction-popup,#stash-popup,#skill-tree-popup,#char-popup,#field-guide{background:linear-gradient(140deg,#1c3542,#0c1c2b 65%);border:1px solid #7e938f;border-radius:15px;color:#e4eeef;box-shadow:0 18px 65px #000b,0 0 0 100vmax #02081288;z-index:70;font-family:system-ui}
+#npc-window{position:fixed;width:540px;max-width:calc(100vw - var(--ui-left) - var(--ui-right))!important;max-height:calc(100dvh - var(--ui-top) - var(--ui-bottom))!important;padding:18px 20px;text-align:left;overflow:hidden;min-width:0!important}
+#npc-title{font:600 22px/1.25 Georgia,serif!important;color:#f0d79e!important;margin:0 58px 6px 0!important}
+#npc-gold{font-size:12px!important;color:#d6bf88!important;line-height:1.4}#npc-window .npc-desc{font-size:12px;line-height:1.5;color:#a5bac7;margin-bottom:12px}
+#npc-actions{max-height:calc(100dvh - var(--ui-top) - var(--ui-bottom) - 155px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:0 5px 4px 0;scrollbar-width:thin;scrollbar-color:#657d86 transparent}
+#npc-window button,#auction-popup button,#stash-popup button,#char-popup button,#skill-tree-popup>button{min-height:44px;font:500 13px/1.4 system-ui!important;border:1px solid #4c6777!important;border-radius:8px!important;background:linear-gradient(115deg,#263f50,#192d3e)!important;color:#e2ecee!important;padding:10px 12px!important;cursor:pointer;transition:background .15s,border-color .15s;touch-action:pan-y}
+#npc-window button{margin:6px 0;white-space:normal}#npc-window button:active,#auction-popup button:active{background:#3d5660!important;border-color:#dfc18b!important}
+#npc-window button:disabled{opacity:.45;cursor:default}
+#npc-window #npc-close{position:absolute;right:12px;top:10px;width:52px;margin:0;padding:8px 3px!important;font-size:11px!important;background:#172a37!important}
+#npc-window[data-service=travel]{border-color:#8f9ad2}#npc-window[data-service=potion]{border-color:#76baa9}
+#npc-window .shop-potion{display:flex;align-items:center;text-align:left;gap:12px;min-height:65px}
+.shop-potion span{flex:1}.shop-potion strong,.shop-potion small{display:block}.shop-potion small{font-size:11px;color:#aac8c3;margin-top:3px}.shop-potion>b{color:#e6cb8d;font-size:12px}
+#npc-window .travel-destination{padding:15px!important;border-left:3px solid #a4a8e0!important;text-align:left}
+#pot-qty-minus,#pot-qty-plus{width:50px!important;flex:none}#npc-actions p{font-size:12px;line-height:1.6;margin:8px 0}
+.ai-stat-grid,.ai-gear-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.ai-stat-grid>div,.ai-gear-slot{padding:9px;border:1px solid #3c5563;background:#0a1c29;border-radius:7px;font-size:11px;line-height:1.5}.ai-gear-slot{display:flex;gap:8px;align-items:center}.ai-stat-budget{color:#e9cf93}
+#auction-popup{width:680px;max-height:calc(100dvh - var(--ui-top) - var(--ui-bottom))!important}#auction-popup h3{color:#ebd5a9;text-shadow:none;font-family:Georgia,serif}
+.auction-card{padding:12px;border-color:#435d6b;background:#0e2232}.auction-name{font-size:13px}.auction-stats,.auction-tier{font-size:11px}.auction-filters{gap:5px}
+#inv-popup{max-width:calc(100vw - var(--ui-left) - var(--ui-right))!important;max-height:calc(100dvh - var(--ui-top) - var(--ui-bottom))!important}
+.inventory-layout{height:min(570px,calc(100dvh - var(--ui-top) - var(--ui-bottom) - 66px))}
+.inventory-actions{border-top:0;border-bottom:1px solid #3b5161;gap:5px;padding:8px;max-height:112px;overflow:auto;touch-action:pan-y}
+.inventory-actions button{padding:8px 10px;font-size:11px;min-height:44px}
+.comparison-slot h4{font-size:13px;color:#eed5a0;margin:0 0 8px}.comparison-pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.comparison-card{padding:9px;background:#0b1a26;border:1px solid #405466;border-radius:8px;min-width:0}
+.comparison-card:last-child{background:#1c2d30;border-color:#6b8578}.comparison-card small{display:block;font-size:9px;color:#b6c9d7;letter-spacing:.6px;margin-bottom:6px}.comparison-card strong{display:block;font-size:12px;line-height:1.4}.comparison-rarity{display:block;font-size:11px}.comparison-impact{font-size:11px;color:#b3c5d0;padding:8px 0 4px}.comparison-delta{font-variant-numeric:tabular-nums}
+#paperdoll{position:relative;display:block;width:100%;min-width:270px;height:335px;margin:0 auto;background:radial-gradient(ellipse,#28445388,transparent 75%)}
+.hero-silhouette{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#paperdoll .pd-slot{position:absolute;left:var(--slot-x);top:var(--slot-y);width:52px;height:55px;min-height:44px;transform:translateX(-50%);padding:2px 2px 15px;background:#101f2adb;border:1px solid #5e7783;box-shadow:0 3px 12px #0006}
+#paperdoll .pd-slot .item-art{width:36px;height:36px}.equipment-slot-label{font-size:9px}
+.pd-slot[data-slot=helmet]{--slot-x:50%;--slot-y:0px}.pd-slot[data-slot=earring1]{--slot-x:22%;--slot-y:0px}.pd-slot[data-slot=earring2]{--slot-x:78%;--slot-y:0px}
+.pd-slot[data-slot=pendant]{--slot-x:14%;--slot-y:62px}.pd-slot[data-slot=pauldron]{--slot-x:86%;--slot-y:62px}
+.pd-slot[data-slot=gauntlet]{--slot-x:50%;--slot-y:108px}.pd-slot[data-slot=weapon1]{--slot-x:14%;--slot-y:122px}.pd-slot[data-slot=weapon2]{--slot-x:86%;--slot-y:122px}
+.pd-slot[data-slot=belt]{--slot-x:50%;--slot-y:170px}.pd-slot[data-slot=gloves]{--slot-x:14%;--slot-y:183px}
+.pd-slot[data-slot=ring1]{--slot-x:22%;--slot-y:246px}.pd-slot[data-slot=ring2]{--slot-x:78%;--slot-y:246px}.pd-slot[data-slot=boots]{--slot-x:50%;--slot-y:278px}
+/* Forge animation is a cosmetic reveal; ownership is already saved. */
+#upgrade-popup{width:690px;padding:0;overflow:hidden;max-width:calc(100vw - var(--ui-left) - var(--ui-right))!important;max-height:calc(100dvh - var(--ui-top) - var(--ui-bottom))!important}
+.forge-header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #49616a;padding:16px 20px;text-align:left}.forge-header small{font:10px system-ui;letter-spacing:2px;color:#bfa979}#upgrade-popup h3{font:24px/1.3 Georgia,serif;color:#eedcb3;margin:4px 0 0}
+#upgrade-close{margin:0;width:auto;min-height:44px;padding:10px;border:1px solid #5b7380;border-radius:8px;background:#1b303f;font-size:12px}
+.forge-layout{display:grid;grid-template-columns:1fr 1fr;min-height:270px}.forge-stage{position:relative;isolation:isolate;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:radial-gradient(circle at 50% 43%,#48617b66,#0a1925 70%);padding:20px;overflow:hidden}
+.forge-ring{position:absolute;width:210px;height:210px;border:1px solid #cdb88155;border-radius:50%;box-shadow:0 0 0 10px #bdd6dc08,inset 0 0 35px #81abc522;color:#b7a47722;font-size:150px;line-height:210px;z-index:-1}
+#upgrade-popup .upg-slots{align-items:center;margin:0;gap:10px}.forge-plus{font-size:22px;color:#d2c1a1}
+#upgrade-popup .upg-slot{width:85px;height:92px;padding:8px;font:12px/1.4 system-ui;color:#c4d5dc;background:#162b3de8;border:1px dashed #839798;border-radius:12px}
+#upgrade-popup .upg-slot.filled{border:1px solid #d7ba78;box-shadow:0 0 20px #e6b95b22}.upg-slot .item-art{width:64px;height:64px}
+#upg-item-name{font-size:12px;color:#ded3ba;line-height:1.5;min-height:36px}.forge-controls{padding:18px;text-align:left;display:flex;flex-direction:column;gap:8px;min-height:0}
+#upg-odds{font:600 15px/1.4 system-ui;color:#e0c889}#upg-warning{font-size:11px;line-height:1.5;color:#e5a496;min-height:34px}
+#upgrade-btn{width:100%;min-height:44px;border-radius:9px;background:linear-gradient(115deg,#e8d29b,#b28a4d);padding:10px;font-size:13px;flex-shrink:0;margin:0}#upgrade-btn:disabled{opacity:.5;cursor:default}
+#upg-result{font-size:12px;line-height:1.6;min-height:42px;max-height:160px;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;color:#a7c0cf;margin:0}
+.forge-picker button{display:flex;gap:8px;align-items:center;width:100%;text-align:left;min-height:48px;padding:5px;margin:4px 0;background:#1b3342;color:#e2d9bf;border:1px solid #526d7c;border-radius:8px;font-size:11px}
+.forge-energy{position:absolute;bottom:0;left:0;right:0;height:3px;background:#b8ddf0;transform:scaleX(0);transform-origin:left}
+#upgrade-popup[data-state=forging] .forge-ring{animation:forge-runes 2.4s ease-in-out both}#upgrade-popup[data-state=forging] .upg-slot.filled{animation:forge-embers 2.4s ease-in-out both}#upgrade-popup[data-state=forging] .forge-energy{animation:forge-charge 2.4s linear forwards}
+#upgrade-popup[data-state=success] .forge-stage{background:radial-gradient(ellipse,#46785c,#0b2427)}#upgrade-popup[data-state=success] #upg-result{color:#a4ebc2}
+#upgrade-popup[data-state=failure] .forge-stage{background:radial-gradient(ellipse,#743932,#231623)}#upgrade-popup[data-state=failure] #upg-result{color:#ffb4a2}
+@keyframes forge-runes{0%{transform:rotate(0);border-color:#729bd1}55%{border-color:#b887ea;box-shadow:0 0 45px #8e62da66}100%{transform:rotate(160deg);border-color:#fff0b3;box-shadow:0 0 50px #e6b95477}}
+@keyframes forge-embers{0%{filter:drop-shadow(0 0 3px #678ac9)}50%{filter:drop-shadow(0 0 16px #b98ce3)}100%{filter:drop-shadow(0 0 24px #ffe09c)}}
+@keyframes forge-charge{to{transform:scaleX(1)}}
+@media(orientation:landscape) and (max-width:1100px){
+ #quick-stats{display:none}#hp-mp{max-width:140px}#gold-display{font-size:9px!important;max-width:65px;overflow:hidden}#lvl-badge{font-size:11px;padding:5px}#status-bar{position:absolute;top:48px;left:115px}
+ #party-panel{right:var(--ui-right)!important;top:62px!important;max-width:165px;max-height:calc(100dvh - 255px)!important;overflow:auto;touch-action:pan-y}
+ #inv-popup{width:min(900px,calc(100vw - var(--ui-left) - var(--ui-right)))!important;top:calc(var(--ui-top) + (100dvh - var(--ui-top) - var(--ui-bottom))/2)}
+ .inventory-header{height:54px;padding:5px 12px}.inventory-layout{height:calc(100dvh - var(--ui-top) - var(--ui-bottom) - 56px);grid-template-columns:minmax(0,.95fr) minmax(0,1fr)}
+ .inventory-storage{padding:8px}.item-details{padding:12px}.inventory-actions button{padding:7px 8px}
+ #npc-window,#upgrade-popup,#auction-popup{top:calc(var(--ui-top) + (100dvh - var(--ui-top) - var(--ui-bottom))/2)}
+ .forge-header{padding:9px 16px}#upgrade-popup h3{font-size:21px}.forge-layout{min-height:0;height:calc(100dvh - var(--ui-top) - var(--ui-bottom) - 81px);max-height:300px}.forge-controls{padding:12px;gap:6px}.forge-stage{padding:12px;gap:12px}#upg-result{flex:1;min-height:0}
+ #field-guide{inset:var(--ui-top) var(--ui-right) var(--ui-bottom) var(--ui-left)}
+}
+@media(orientation:landscape) and (max-width:740px){
+ #top-bar{right:var(--ui-right)}#hp-mp{max-width:160px}#adventure-tools{top:60px}#party-panel{top:110px!important;max-height:calc(100dvh - 290px)!important}
+ #target-ui{max-width:160px}#paperdoll{min-width:250px}.comparison-card{padding:6px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.item-details>.equipment-comparison{display:block!important;font-size:12px!important;line-height:1.5!important}
+#inv-selection .comparison-slot:first-child{border-top:0;margin-top:0;padding-top:0}
+.comparison-card>.item-art{float:left;margin-right:6px}.comparison-card>.comparison-current{clear:both;padding-top:4px}
+.full-item-details{margin-top:12px;border-top:1px solid #405566}.full-item-details summary{min-height:44px;padding:12px 0;font-size:12px;cursor:pointer;color:#b2c7d4}.full-item-details>div{padding:5px 0}
+.set-bonus-details{white-space:pre-line;color:#eed399;font-size:11px;line-height:1.5;margin-top:8px;padding:8px;border:1px solid #caa35b55;border-radius:6px;background:#caa35b0c;text-align:left}
+#bot-btn:disabled,#bot-settings-btn:disabled{opacity:.45;cursor:not-allowed}
+.guild-tabs,.guild-settings{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.guild-tabs button[aria-selected=true]{border-color:#e3bf76!important;color:#ffe5a8!important;background:#3b3740!important}
+.guild-settings input,.guild-search{box-sizing:border-box;min-height:44px;border:1px solid #657b92;border-radius:7px;padding:10px;background:#122132;color:#e9f0ff;font-size:16px}
+.guild-search{width:100%;margin:8px 0}.guild-member{border-left:3px solid #9fa9cf;padding-left:12px}
+#field-guide.guild-panel{padding:14px 20px}
+#field-guide.guild-panel h2{margin:6px 0 12px}
+#field-guide.guild-panel>p{margin:5px 0;font-size:12px;color:#afc9d4}
+.guild-options summary{cursor:pointer;color:#e2c78f;padding:8px 4px;min-height:32px;box-sizing:border-box}
+.guild-tabs{margin:4px 0;gap:4px}.guild-search{margin:4px 0 8px}
+#field-guide .guild-member{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:5px 0 5px 10px}
+#field-guide .guild-member p{flex:1 1 200px;margin:3px 0;font-size:13px}
+#field-guide .guild-member button{padding:8px;margin:2px}
+
+/* Landscape combat: personal vitals left, selected enemy center, controls right. */
+#top-bar{right:auto!important;max-width:calc(50vw - 140px);flex-wrap:wrap;gap:4px;pointer-events:none}
+#hp-mp{width:128px!important;max-width:128px!important}#quick-stats{display:none}
+#status-bar{top:48px;left:0!important}#gold-display{max-width:62px}
+#target-ui{position:absolute!important;top:var(--ui-top)!important;left:50%!important;transform:translateX(-50%)!important;width:240px!important;max-width:calc(100vw - 460px)!important;min-width:190px;background:#101c2be8;border:1px solid #9b8272;border-radius:9px;padding:7px 9px!important;font:12px/1.4 system-ui;pointer-events:none;z-index:12;text-align:center}
+#target-ui .target-name{font-size:12px!important;font-weight:600;color:#f2d8b4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:4px}
+.target-health{position:relative;height:20px;overflow:hidden;border:1px solid #ab726b;border-radius:4px;background:#1a101b}
+.target-health-fill{height:100%;background:linear-gradient(90deg,#883839,#d85e4c)}
+.target-health-value{position:absolute;inset:0;color:white;font:600 12px/19px system-ui;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000}
+.target-status{font-size:10px;color:#becfdf;max-height:28px;overflow:hidden}.target-status:empty{display:none}
+#adventure-tools{top:var(--ui-top)!important;right:var(--ui-right)!important;gap:4px;width:208px;justify-content:flex-end}
+#adventure-tools button{padding:6px 8px;min-height:44px;font-size:11px;margin:0}
+#utility-tools{position:absolute;top:calc(var(--ui-top) + 49px);right:var(--ui-right);display:flex;justify-content:flex-end;gap:5px;z-index:13;pointer-events:auto}
+#utility-tools button{width:44px;height:44px;min-width:44px;min-height:44px;margin:0!important;font-size:16px!important;background:#172c3bea!important;border-color:#62798a!important;touch-action:manipulation}
+#pvp-killfeed{position:absolute;left:var(--ui-left);right:auto;top:240px;width:170px;z-index:10;pointer-events:none;font:11px/1.4 system-ui}
+.killfeed-row{display:flex;gap:3px;align-items:center;margin:3px 0;padding:4px 6px;background:linear-gradient(90deg,#142434cb,#14243470);border-left:2px solid #78b6cf;border-radius:3px;animation:killfeed-appear .2s ease-out}
+.killfeed-row.orc{border-color:#d78474}.killfeed-row span:first-child,.killfeed-row span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.killfeed-row span:first-child{color:#a8d6e4}.killfeed-row.orc span:first-child{color:#efb1a2}.killfeed-row span:last-child{color:#d6dce1}
+#party-panel{top:calc(var(--ui-top) + 99px)!important;max-height:calc(100dvh - 270px)!important}
+#game-ui:has(#pvp-killfeed:not([hidden])) #quest-tracker,#game-ui:has(#pvp-killfeed:not([hidden])) #loot-log{visibility:hidden}
+@keyframes killfeed-appear{from{opacity:0;transform:translateX(8px)}to{opacity:1;transform:none}}
+/* Each scrolling popup keeps its close button in the top-right header. */
+.pinned-popup{padding:14px!important;overflow-y:auto!important;max-height:calc(100dvh - var(--ui-top) - var(--ui-bottom))!important;box-sizing:border-box}
+.popup-header{position:sticky;top:-14px;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#122332;min-height:54px;padding:5px 10px;margin:-14px -14px 12px;border-bottom:1px solid #506573;text-align:left}
+.popup-header h2,.popup-header h3,#npc-title,#field-guide.guild-panel .popup-header h2{font:600 20px/1.25 Georgia,serif!important;margin:0!important;padding:0!important;color:#ebd4a5!important;min-width:0}
+.popup-header .popup-close,#npc-window #npc-close,#field-guide .popup-header .guide-close,#save-transfer .popup-close{position:static!important;inset:auto!important;flex:0 0 44px!important;width:44px!important;min-width:44px;min-height:44px;margin:0!important;padding:4px!important;background:#263e50!important;border:1px solid #72848c!important;border-radius:7px!important;font:24px/1 system-ui!important;color:#e8edf0!important;cursor:pointer;touch-action:manipulation}
+#upgrade-close{min-width:44px;font-size:24px}#upg-trina{padding:8px;min-height:44px;border:1px solid #6184a7;border-radius:7px;background:#233448;color:#c7d9ed;font:11px/1.4 system-ui;flex-shrink:0;cursor:pointer}
+#upg-trina[aria-pressed=true]{border-color:#e4c080;background:#3d3d45;color:#ffe0a4}#upg-trina:disabled{opacity:.45;cursor:default}
+@media(orientation:landscape) and (max-height:450px){.forge-controls{overflow-y:auto;touch-action:pan-y}#upg-result{flex:none;min-height:48px;max-height:170px}.forge-picker{max-height:170px;overflow:auto}.forge-header{height:61px;box-sizing:border-box}}
+
+/* Fixed combat grid: the ultimate never inserts another row above the skills. */
+:root{--combat-button:50px;--combat-gap:5px}
+#skill-panel{right:var(--ui-right);bottom:var(--ui-bottom);grid-template-columns:repeat(3,var(--combat-button));grid-template-rows:repeat(3,var(--combat-button));gap:var(--combat-gap);grid-template-areas:"skill1 skill2 skill3" "attack health mana" "target skill4 skill5";z-index:22}
+#skill-panel .skill-btn{width:var(--combat-button);height:var(--combat-button)}
+#sk0{grid-area:skill1}#sk1{grid-area:skill2}#sk2{grid-area:skill3}#sk3{grid-area:skill4}#sk4{grid-area:skill5}
+#attack-btn{grid-area:attack}#hp-potion{grid-area:health}#mp-potion{grid-area:mana}#target-btn{grid-area:target}
+#skill-panel #ult-btn{position:absolute;left:calc(-1 * (var(--combat-button) + var(--combat-gap)));top:0;grid-column:auto;font-size:22px;width:var(--combat-button);height:var(--combat-button);border-radius:13px}
+.skill-hotkey{position:absolute;top:2px;left:5px;font:600 10px/1.3 system-ui;color:#eedcb4;pointer-events:none;z-index:3}
+.skill-level{position:absolute;bottom:3px;left:0;right:0;font:10px/1.3 system-ui;color:#efcf91;pointer-events:none}.skill-locked .skill-icon{opacity:.35}.skill-btn:disabled{cursor:default}.skill-locked{border-style:dashed;background:#162636bb}
+@media(orientation:landscape){
+ #party-panel{max-height:max(36px,calc(100dvh - var(--ui-bottom) - var(--ui-top) - 3 * var(--combat-button) - 2 * var(--combat-gap) - 111px))!important}
+}
+@media(orientation:landscape) and (max-height:500px){
+ #pvp-killfeed{top:169px}
+ #game-ui:has(#pvp-killfeed:not([hidden])) #buffs-display{left:190px!important}
+}
+@media(orientation:landscape) and (max-height:340px){:root{--combat-button:44px}#skill-panel .skill-btn{font-size:16px}}
+/* A readable library with an independent scroll area beside the five slots. */
+#skill-tree-popup.pinned-popup{position:fixed;top:50%;left:50%;right:auto;bottom:auto;transform:translate(-50%,-50%);width:900px;max-width:calc(100vw - var(--ui-left) - var(--ui-right))!important;min-width:0!important;padding:0!important;overflow:hidden!important;text-align:left}
+#skill-tree-popup .popup-header{position:relative;top:0;margin:0;min-height:56px;box-sizing:border-box;padding:6px 12px}
+.skills-layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(240px,1fr);height:min(600px,calc(100dvh - var(--ui-top) - var(--ui-bottom) - 64px));overflow:hidden}
+.skill-library{display:flex;flex-direction:column;min-height:0;padding:12px;border-right:1px solid #425c6a;gap:8px}
+.skill-step{margin:0;font:600 13px/1.4 system-ui;color:#e9d3a5}
+.skill-filters{display:flex;gap:5px;flex-shrink:0}
+.skill-filters button{min-height:36px;padding:6px 10px;border:1px solid #577084;border-radius:7px;background:#172d40;color:#c7d9e2;font:12px system-ui;cursor:pointer}
+.skill-filters button[aria-pressed=true]{background:#43444a;border-color:#d4b779;color:#ffe3a4}
+#skill-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;overflow:auto;min-height:0;touch-action:pan-y;overscroll-behavior:contain;scrollbar-width:thin;align-content:start;padding:2px 4px 8px 2px}
+#skill-grid .skill-card{display:flex;align-items:flex-start;gap:10px;text-align:left;min-height:100px;width:100%;padding:10px;border-width:1px;color:#c9dbe5;touch-action:pan-y;font-family:system-ui;flex-shrink:0}
+#skill-grid .skill-card[aria-pressed=true]{border-color:#f2d28e;box-shadow:0 0 0 1px #f2d28e;background:#34434b}
+#skill-grid .skill-card.locked{opacity:.72;cursor:pointer}#skill-grid .skill-card.equipped{border-left:3px solid #81b8af;background:#1b343e}
+#skill-grid .sk-icon{font-size:26px;flex:0 0 30px;line-height:1.3;margin:0}.sk-content{min-width:0;display:flex;flex-direction:column;gap:4px}
+#skill-grid .sk-name{font-size:14px;line-height:1.3}#skill-grid .sk-lvl{font-size:11px;color:#e3ca91;margin:0}#skill-grid .sk-desc{font-size:12px;line-height:1.45;color:#c1d2db;margin:0}#skill-grid .sk-stats{font-size:11px;line-height:1.4;color:#98c2d6;margin:0}
+.skill-assignment{padding:12px;min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;background:#0c1d2b}
+#skill-selection-summary{font:12px/1.5 system-ui;color:#d3e1e8;min-height:36px;margin:8px 0}
+#skill-slot-select{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0}
+#skill-slot-select button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:83px;min-width:0;padding:7px 3px;border:1px solid #587185;border-radius:9px;background:#1c3245;font:11px/1.3 system-ui;color:#e0ebef;cursor:pointer;overflow-wrap:anywhere}
+#skill-slot-select button small{font-size:10px;color:#b4c7d3}#skill-slot-select .slot-icon{font-size:22px}#skill-slot-select button:disabled{opacity:.85;cursor:default}#skill-slot-select button:not(:disabled):hover,#skill-slot-select button.chosen{border-color:#ecc77e;background:#3c4548}
+.skill-target-preview{display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px dashed #334b5a;border-radius:9px;font-size:22px;color:#859bab}.skill-target-preview small{font:10px system-ui;margin-top:5px}
+.skill-slot-hint,#skill-ultimate-note{font:11px/1.5 system-ui;color:#a7bbc7;margin:10px 0 0}#skill-ultimate-note{color:#e2c282;border-top:1px solid #354c5c;padding-top:8px}
+#skill-assignment-status{font:12px/1.4 system-ui;color:#a5d7b9;margin:8px 0 0}#skill-assignment-status:empty{display:none}
+@media(orientation:landscape) and (max-height:450px){
+ #party-panel .party-controls{position:static}
+ .skill-library,.skill-assignment{padding:9px}.skill-library{gap:5px}#skill-selection-summary{margin:4px 0;min-height:32px;font-size:11px}#skill-slot-select button{min-height:68px;padding:4px 2px;font-size:10px}.skill-slot-hint{font-size:10px;margin-top:6px}.skill-filters button{min-height:44px}
+}
+/* Shared itemization details and the material-aware forge preview. */
+.item-trait-details{margin:8px 0;padding:8px;border:1px solid #d5ad6466;border-radius:7px;background:#b3842118;color:#f0d9a5;font-size:12px;line-height:1.5}
+#upg-preview{white-space:pre-line;padding:8px;background:#263d48;border-radius:8px;color:#b5e9ec;font-size:12px;line-height:1.5;text-align:left}
+#upg-preview:empty,#upg-materials:empty{display:none}
+#upg-materials{color:#f0d6a1;font-size:12px;line-height:1.4}
+#upg-trina[hidden]{display:none}
+/* A persistent save result is visible even when the combat log is closed. */
+#save-status{position:fixed;left:max(8px,env(safe-area-inset-left));bottom:max(5px,env(safe-area-inset-bottom));z-index:81;max-width:250px;border:0;border-radius:6px;background:#102430e6;color:#aed6c2;font:10px system-ui;padding:4px 8px;cursor:pointer}
+#save-status[data-failed="true"]{background:#8e2330;color:#fff;font-size:12px;font-weight:700;padding:10px;box-shadow:0 0 0 2px #ffc1b3}
+#save-btn[data-failed="true"]{background:#8e2330!important;color:#fff!important;border-color:#ffc1b3!important}
+.save-recovery-list{border-top:1px solid #62777b;margin-top:16px;padding-top:8px}
+.save-recovery-list button{text-align:left;white-space:normal;min-height:44px}

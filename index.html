@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="arpg-release" content="Development">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Isometric ARPG</title>
 <meta name="theme-color" content="#0a0a1a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -123,10 +124,10 @@ canvas{display:block}
 .cl-taken{color:#f88}
 .cl-sys{color:#ccb}
 #menu-pickup{padding:8px 12px;border-radius:20px;background:rgba(100,160,255,0.25);border:1px solid #4488ff;color:#aaccff;font-size:13px;cursor:pointer}
-#boss-bar-wrap{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:min(320px,58vw);display:none;z-index:15;text-align:center}
-#boss-bar-name{color:#ff6644;font-size:12px;font-weight:bold;text-shadow:0 0 8px #000;margin-bottom:2px}
-#boss-bar{position:relative;height:10px;background:rgba(0,0,0,0.7);border:1px solid #ff6644;border-radius:5px;overflow:hidden}
-#boss-bar-fill{height:100%;background:linear-gradient(90deg,#ff4444,#ff8844);width:100%;transition:width .15s}
+
+
+
+
 #auction-popup{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:linear-gradient(135deg,#1a1408,#2a1f0d);border:3px solid #d4af37;border-radius:16px;padding:16px;z-index:28;display:none;min-width:380px;max-width:94vw;color:#fff;text-align:center;max-height:82vh;overflow-y:auto;box-shadow:0 0 44px rgba(212,175,55,0.45)}
 #auction-popup h3{color:#d4af37;font-size:18px;margin-bottom:2px;text-shadow:0 0 12px #d4af37;letter-spacing:1px}
 .auction-tabs{display:flex;gap:6px;justify-content:center;margin:8px 0}
@@ -148,6 +149,7 @@ canvas{display:block}
 .auction-list{display:block;width:100%;margin-top:3px;padding:5px;background:rgba(100,160,255,0.2);border:1px solid #4488ff;border-radius:6px;color:#aaccff;font-size:10px;cursor:pointer}
 .auction-sell-row{display:flex;align-items:center;gap:6px;justify-content:space-between;background:rgba(255,255,255,0.05);border:1px solid #444;border-radius:8px;padding:5px 8px;margin-bottom:4px;font-size:10px}
 </style>
+<link rel="stylesheet" href="game-ui.css">
 </head>
 <body>
 <div id="char-create">
@@ -164,28 +166,30 @@ canvas{display:block}
 <button id="continue-btn" style="display:none" onclick="loadGame()">📂 Continue</button>
 </div>
 <div id="game-ui">
-<div id="top-bar"><div id="hp-mp"><div class="hp-line"><div class="hp-fill" id="hp-fill" style="width:100%"></div><span class="bar-num" id="hp-num">200/200</span><span style="position:absolute;right:4px;top:0;font-size:6px;color:#8f8" id="hp-regen">+3.0/s</span></div><div class="mp-line"><div class="mp-fill" id="mp-fill" style="width:100%"></div><span class="bar-num" id="mp-num">80/80</span><span style="position:absolute;right:4px;top:0;font-size:6px;color:#8af" id="mp-regen">+1.5/s</span></div><div id="exp-bar" style="position:relative"><div id="exp-fill" style="width:0%"></div><span class="bar-num" id="exp-num" style="font-size:7px">0/100</span></div></div><div id="lvl-badge">Lv.1</div><span id="gold-display" style="color:#f0c040;font-size:10px;font-weight:bold">💰 100</span><span id="quick-stats" style="color:#ccc;font-size:9px;margin-left:4px">⚔️15 🛡️5</span><button id="save-btn" style="font-size:10px;padding:2px 6px;background:rgba(100,200,100,0.2);color:#8f8;border:1px solid #4a4;border-radius:4px;cursor:pointer;margin-left:4px">💾</button><button id="bot-btn" style="font-size:10px;padding:2px 6px;background:rgba(200,150,50,0.3);color:#f0c040;border:1px solid #c08020;border-radius:4px;cursor:pointer;margin-left:4px">🤖</button><button id="bot-settings-btn" style="font-size:10px;padding:2px 6px;background:rgba(150,150,200,0.3);color:#aaccff;border:1px solid #4488aa;border-radius:4px;cursor:pointer;margin-left:2px">⚙️</button><button id="combat-log-btn" onclick="toggleCombatLog()" style="font-size:10px;padding:2px 6px;background:rgba(150,150,150,0.3);color:#ddd;border:1px solid #888;border-radius:4px;cursor:pointer;margin-left:2px">📜</button><span id="status-bar" style="display:inline-flex;gap:2px;margin-left:4px;font-size:9px;vertical-align:middle"></span></div>
+<div id="top-bar"><div id="hp-mp"><div class="hp-line"><div class="hp-fill" id="hp-fill" style="width:100%"></div><span class="bar-num" id="hp-num">200/200</span><span style="position:absolute;right:4px;top:0;font-size:6px;color:#8f8" id="hp-regen">+3.0/s</span></div><div class="mp-line"><div class="mp-fill" id="mp-fill" style="width:100%"></div><span class="bar-num" id="mp-num">80/80</span><span style="position:absolute;right:4px;top:0;font-size:6px;color:#8af" id="mp-regen">+1.5/s</span></div><div id="exp-bar" style="position:relative"><div id="exp-fill" style="width:0%"></div><span class="bar-num" id="exp-num" style="font-size:7px">0/100</span></div></div><div id="lvl-badge">Lv.1</div><span id="gold-display" style="color:#f0c040;font-size:10px;font-weight:bold">💰 100</span><span id="quick-stats" style="color:#ccc;font-size:9px;margin-left:4px">⚔️15 🛡️5</span><button id="save-btn" aria-label="Save game" title="Save game" style="font-size:10px;padding:2px 6px;background:rgba(100,200,100,0.2);color:#8f8;border:1px solid #4a4;border-radius:4px;cursor:pointer;margin-left:4px">💾</button><button id="bot-btn" aria-label="Toggle autobot" title="Toggle autobot" style="font-size:10px;padding:2px 6px;background:rgba(200,150,50,0.3);color:#f0c040;border:1px solid #c08020;border-radius:4px;cursor:pointer;margin-left:4px">🤖</button><button id="bot-settings-btn" aria-label="Autobot settings" title="Autobot settings" style="font-size:10px;padding:2px 6px;background:rgba(150,150,200,0.3);color:#aaccff;border:1px solid #4488aa;border-radius:4px;cursor:pointer;margin-left:2px">⚙️</button><button id="combat-log-btn" aria-label="Combat log" aria-expanded="false" onclick="toggleCombatLog()" style="font-size:10px;padding:2px 6px;background:rgba(150,150,150,0.3);color:#ddd;border:1px solid #888;border-radius:4px;cursor:pointer;margin-left:2px">📜</button><span id="status-bar" style="display:inline-flex;gap:2px;margin-left:4px;font-size:9px;vertical-align:middle"></span></div>
 <div id="buffs-display" style="position:absolute;top:236px;left:185px;display:flex;gap:3px"></div>
 <div id="party-panel" style="position:absolute;top:8px;right:8px;background:rgba(0,0,0,0.7);border:1px solid #4488ff;border-radius:8px;padding:6px 10px;display:none;min-width:100px"></div>
 <div id="quest-tracker"></div>
 <canvas id="minimap" width="170" height="170" style="position:absolute;top:62px;left:8px;border-radius:10px;border:2px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.5);pointer-events:none;z-index:5"></canvas>
 <div id="loot-log" style="position:absolute;top:62px;left:185px;color:#ffcc00;font-size:8px;pointer-events:none;max-height:130px;overflow:hidden;background:rgba(0,0,0,0.5);padding:3px 6px;border-radius:6px;max-width:150px;line-height:1.4"></div>
 <div id="map-name">Town</div>
-<div id="boss-bar-wrap"><div id="boss-bar-name"></div><div id="boss-bar"><div id="boss-bar-fill"></div></div></div>
-<div id="combat-log-panel"><h4>📜 Combat Log <span style="float:right;cursor:pointer;color:#f88" onclick="toggleCombatLog()">✕</span></h4><div id="combat-log-body"></div></div>
+<div id="pvp-killfeed" aria-label="Battlefield kills" hidden></div>
+<div id="combat-log-panel"><h4>Combat log <button aria-label="Close combat log" onclick="toggleCombatLog()">Close ×</button></h4><div id="combat-log-body"></div></div>
 <div id="target-ui">🎯</div>
 <div id="dps-display" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:#ffcc00;font-size:14px;font-weight:bold;pointer-events:none;display:none;background:rgba(0,0,0,0.7);padding:6px 14px;border-radius:8px"></div>
-<div id="combo-display" style="position:absolute;top:16%;left:50%;transform:translate(-50%,-50%);color:#ffdd44;font-size:24px;font-weight:900;pointer-events:none;display:none;text-shadow:0 0 8px #000,0 0 18px #ff8800;letter-spacing:2px"></div>
+<div aria-hidden="true" id="combo-display" style="position:absolute;top:16%;left:50%;transform:translate(-50%,-50%);color:#ffdd44;font-size:24px;font-weight:900;pointer-events:none;display:none;text-shadow:0 0 8px #000,0 0 18px #ff8800;letter-spacing:2px"></div>
 <div id="move-zone"><div id="move-stick"><div class="thumb"></div></div></div>
 <div id="skill-panel">
-<button class="skill-btn ult-btn" id="ult-btn" style="display:none"><span id="ult-icon">⭐</span><div class="cd-sweep" style="display:none"></div><div class="cd-overlay" style="display:none"></div></button>
+<button class="skill-btn ult-btn" id="ult-btn" style="display:none"><span id="ult-icon">⭐</span><span class="skill-hotkey">R</span><div class="cd-sweep" style="display:none"></div><div class="cd-overlay" style="display:none"></div></button>
 <button class="skill-btn" id="sk0">🔥<div class="cd-overlay" style="display:none"></div></button>
 <button class="skill-btn" id="sk1">💥<div class="cd-overlay" style="display:none"></div></button>
 <button class="skill-btn" id="sk2">⚡<div class="cd-overlay" style="display:none"></div></button>
 <button class="skill-btn" id="attack-btn">⚔️</button>
 <button class="skill-btn potion-btn" id="hp-potion" style="background:rgba(200,50,50,0.4);border-color:#e74c3c;font-size:12px"><span id="hp-potion-label">🧪0</span><div class="cd-sweep" style="display:none"></div><div class="cd-overlay" style="display:none"></div></button>
 <button class="skill-btn potion-btn" id="mp-potion" style="background:rgba(40,80,180,0.4);border-color:#3498db;font-size:12px"><span id="mp-potion-label">💧0</span><div class="cd-sweep" style="display:none"></div><div class="cd-overlay" style="display:none"></div></button>
-<button class="skill-btn" id="target-btn" style="font-size:14px">🎯</button>
+<button class="skill-btn" id="target-btn" aria-label="Select closest enemy" title="Select closest enemy" style="font-size:14px">🎯</button>
+<button class="skill-btn" id="sk3"><span class="skill-hotkey">4</span></button>
+<button class="skill-btn" id="sk4"><span class="skill-hotkey">5</span></button>
 </div>
 <div id="bottom-menu" style="position:absolute;bottom:15px;left:50%;transform:translateX(-50%);display:flex;gap:8px">
 <button id="menu-inv" style="padding:8px 16px;border-radius:20px;background:rgba(0,0,0,0.7);border:1px solid #555;color:#fff;font-size:13px;cursor:pointer">🎒 Inv</button>
@@ -193,34 +197,13 @@ canvas{display:block}
 <button id="menu-skills" style="padding:8px 16px;border-radius:20px;background:rgba(0,0,0,0.7);border:1px solid #555;color:#fff;font-size:13px;cursor:pointer">⚡ Skills</button>
 <button id="menu-pickup">🧲</button>
 </div>
-<div id="inv-popup"><h3>🎒 Inventory <span style="color:#f0c040;font-size:10px" id="inv-gold"></span></h3>
-<div class="paperdoll" id="paperdoll" style="height:210px;width:130px">
-  <div class="pd-slot pd-head" data-slot="helmet" title="Helmet">⛑️</div>
-  <div class="pd-slot" style="top:38px;left:50%;transform:translateX(-50%)" data-slot="pauldron" title="Pauldron">🦺</div>
-  <div class="pd-slot" style="top:38px;right:2px" data-slot="earring1" title="Earring">💎</div>
-  <div class="pd-slot" style="top:38px;left:2px" data-slot="earring2" title="Earring">💎</div>
-  <div class="pd-slot" style="top:73px;right:2px" data-slot="weapon1" title="Weapon 1">⚔️</div>
-  <div class="pd-slot" style="top:73px;left:2px" data-slot="weapon2" title="Weapon 2 / Shield">🛡️</div>
-  <div class="pd-slot" style="top:73px;left:50%;transform:translateX(-50%)" data-slot="pendant" title="Pendant">📿</div>
-  <div class="pd-slot" style="top:108px;right:2px" data-slot="ring1" title="Ring 1">💍</div>
-  <div class="pd-slot" style="top:108px;left:2px" data-slot="ring2" title="Ring 2">💍</div>
-  <div class="pd-slot" style="top:108px;left:50%;transform:translateX(-50%)" data-slot="gauntlet" title="Gauntlet">🤖</div>
-  <div class="pd-slot" style="top:142px;right:2px" data-slot="gloves" title="Gloves">🧤</div>
-  <div class="pd-slot" style="top:142px;left:50%;transform:translateX(-50%)" data-slot="belt" title="Belt">⛓️</div>
-  <div class="pd-slot" style="top:178px;left:50%;transform:translateX(-50%)" data-slot="boots" title="Boots">👢</div>
-</div>
-<div class="inv-grid" id="inv-grid"></div>
-<div style="display:flex;gap:4px;margin-top:8px">
-  <button onclick="sellJunk()" style="flex:1;padding:6px;background:rgba(200,50,50,0.35);border:1px solid #c0392b;border-radius:8px;color:#fff;font-size:11px;cursor:pointer">🗑️ Sell Junk</button>
-  <button onclick="sortInventory()" style="flex:1;padding:6px;background:rgba(255,255,255,0.08);border:1px solid #555;border-radius:8px;color:#fff;font-size:11px;cursor:pointer">↕️ Sort</button>
-  <button onclick="toggleLockSelected()" style="flex:1;padding:6px;background:rgba(255,200,50,0.25);border:1px solid #c08020;border-radius:8px;color:#fff;font-size:11px;cursor:pointer">🔒 Lock</button>
-</div>
-<div style="display:flex;gap:4px;margin-top:6px">
-  <div style="flex:1;text-align:center;font-size:8px;color:#aaa">Loadout 1<div><button onclick="saveLoadout(0)" style="font-size:10px">💾</button><button onclick="loadLoadout(0)" style="font-size:10px">📂</button></div></div>
-  <div style="flex:1;text-align:center;font-size:8px;color:#aaa">Loadout 2<div><button onclick="saveLoadout(1)" style="font-size:10px">💾</button><button onclick="loadLoadout(1)" style="font-size:10px">📂</button></div></div>
-  <div style="flex:1;text-align:center;font-size:8px;color:#aaa">Loadout 3<div><button onclick="saveLoadout(2)" style="font-size:10px">💾</button><button onclick="loadLoadout(2)" style="font-size:10px">📂</button></div></div>
-</div>
-<button id="inv-close">Close</button></div>
+<div id="inv-popup" role="dialog" aria-label="Inventory">
+<header class="inventory-header"><div><h3>Inventory</h3><span id="inv-gold"></span></div><button id="inv-close" aria-label="Close inventory">Close ×</button></header>
+<div class="inventory-layout"><div class="inventory-storage">
+<div class="inventory-tabs" role="tablist" aria-label="Item location"><button id="inventory-tab-bag" role="tab" aria-controls="inventory-bag" aria-selected="true" onclick="inventoryTab('bag')">Bag · 24 slots</button><button id="inventory-tab-equipped" role="tab" aria-controls="inventory-equipped" aria-selected="false" onclick="inventoryTab('equipped')">Equipped</button></div>
+<section id="inventory-bag" role="tabpanel" aria-labelledby="inventory-tab-bag"><div class="inv-grid" id="inv-grid"></div><div class="inventory-toolbar"><button onclick="sortInventory()">Sort bag</button><button onclick="sellJunk()">Quick sell · 50% payout</button></div></section>
+<section id="inventory-equipped" role="tabpanel" aria-labelledby="inventory-tab-equipped" hidden><div class="paperdoll" id="paperdoll"><svg class="hero-silhouette" viewBox="0 0 320 330" aria-hidden="true"><defs><linearGradient id="doll-steel" x2="1" y2="1"><stop stop-color="#75909d"/><stop offset=".48" stop-color="#2b495b"/><stop offset="1" stop-color="#172935"/></linearGradient><radialGradient id="doll-halo"><stop stop-color="#acb88d" stop-opacity=".22"/><stop offset="1" stop-color="#243d4a" stop-opacity="0"/></radialGradient></defs><ellipse cx="160" cy="162" rx="135" ry="155" fill="url(#doll-halo)"/><g stroke="#536876" fill="none" opacity=".5"><ellipse cx="160" cy="166" rx="107" ry="142"/><path d="M25 165h270M160 6v315M54 65l212 200M54 265L266 65"/></g><path d="M125 79L90 267Q160 300 230 267L196 79Z" fill="#213f53" stroke="#476474"/><g fill="url(#doll-steel)" stroke="#93a5a8" stroke-width="1.5"><path d="M143 25l17-9 17 9 4 29-14 17h-14l-14-17z"/><path d="M140 80l20-9 20 9 10 68-30 21-30-21z"/><path d="M138 77l-24 5-17 25 26 12 17-20M182 77l24 5 17 25-26 12-17-20"/><path d="M105 116l-15 47 12 10 20-49M215 116l15 47-12 10-20-49"/><path d="M91 166l-8 28 17 7 9-27M229 166l8 28-17 7-9-27"/><path d="M136 166h48l7 40-31 16-31-16z"/><path d="M133 214l22 8-7 40-18-2zM187 214l-22 8 7 40 18-2z"/><path d="M129 264l20 2-3 32-28 3 2-12zM191 264l-20 2 3 32 28 3-2-12z"/></g><path d="M160 90l-10 22 10 24 10-24zM147 39h26M160 30v30" fill="#dbbf7a" stroke="#e6d49b"/><ellipse cx="160" cy="306" rx="61" ry="10" fill="#07141c" opacity=".7"/></svg><button type="button" class="pd-slot" data-slot="weapon1" title="Main hand"></button><button type="button" class="pd-slot" data-slot="weapon2" title="Off hand"></button><button type="button" class="pd-slot" data-slot="helmet" title="Head"></button><button type="button" class="pd-slot" data-slot="gauntlet" title="Body"></button><button type="button" class="pd-slot" data-slot="pauldron" title="Shoulders"></button><button type="button" class="pd-slot" data-slot="gloves" title="Hands"></button><button type="button" class="pd-slot" data-slot="boots" title="Feet"></button><button type="button" class="pd-slot" data-slot="belt" title="Waist"></button><button type="button" class="pd-slot" data-slot="pendant" title="Neck"></button><button type="button" class="pd-slot" data-slot="ring1" title="Ring 1"></button><button type="button" class="pd-slot" data-slot="ring2" title="Ring 2"></button><button type="button" class="pd-slot" data-slot="earring1" title="Ear 1"></button><button type="button" class="pd-slot" data-slot="earring2" title="Ear 2"></button></div><details class="inventory-loadouts"><summary>Saved loadouts</summary><div>Loadout 1 <button onclick="saveLoadout(0)">Save</button> <button onclick="loadLoadout(0)">Wear</button></div><div>Loadout 2 <button onclick="saveLoadout(1)">Save</button> <button onclick="loadLoadout(1)">Wear</button></div><div>Loadout 3 <button onclick="saveLoadout(2)">Save</button> <button onclick="loadLoadout(2)">Wear</button></div></details></section>
+</div><aside id="inv-selection" aria-label="Item details"><p class="inventory-hint">Tap an item to inspect it.<br>Compare its stats, then choose an action.</p></aside></div></div>
 <div id="npc-window"><h3 id="npc-title"></h3><div style="color:#f0c040;font-size:10px;margin-bottom:4px" id="npc-gold"></div><div class="npc-desc" id="npc-desc"></div><div id="npc-actions"></div><button class="npc-close" id="npc-close">Close</button></div>
 <div id="bot-settings-popup" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(10,10,30,0.95);border:2px solid #aaccff;border-radius:14px;padding:14px;z-index:26;display:none;min-width:260px;color:#fff;text-align:center">
 <h3 style="margin-bottom:10px;color:#aaccff">🤖 Autobot Settings</h3>
@@ -253,6 +236,9 @@ canvas{display:block}
 <div>❤️ HP: <span id="cs-hp">200</span></div><div>🛡️ DEF: <span id="cs-def">5</span></div>
 <div>💧 Mana: <span id="cs-mp">80</span></div><div>🏃 SPD: <span id="cs-spd">7</span></div>
 </div>
+<div style="color:#f0c040;margin:8px 0">National Points: <span id="cs-national">0</span></div>
+<div id="cs-derived" style="max-width:310px;font-size:11px;line-height:1.6;margin-bottom:8px"></div>
+<details style="text-align:left;font-size:11px;line-height:1.6;margin-bottom:8px;max-width:310px"><summary>Combat details</summary><div id="cs-breakdown"></div></details>
 <div style="color:#f0c040;margin-bottom:4px">Stat Points: <span id="cs-pts">0</span></div>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
 <button class="stat-btn" data-stat="str">💪 STR <span id="cs-str">5 + 0</span></button>
@@ -260,19 +246,17 @@ canvas{display:block}
 <button class="stat-btn" data-stat="int">📖 INT <span id="cs-int">5 + 0</span></button>
 <button class="stat-btn" data-stat="hpStat">❤️ HP <span id="cs-hs">5 + 0</span></button>
 </div>
-<p style="color:#aaa;font-size:9px;margin:6px 0 0">STR=War | DEX=Rog | INT=Mage/Pri | HP=All</p>
+<p style="color:#aaa;font-size:9px;margin:6px 0 0">STR: Warrior attack &amp; armor · DEX: Assassin/Archer attack &amp; crit · INT: Mage/Priest attack, mana &amp; recovery · Health: maximum HP</p>
 <button id="char-close" style="width:100%;margin-top:8px;padding:8px;background:#c0392b;color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:12px">Close</button>
 </div>
 <div id="death-popup"><h3>💀 You Died!</h3><p id="death-exp"></p><p id="death-recap" style="color:#ff6644;font-size:10px"></p><button id="death-respawn">Respawn at Town</button></div>
-<div id="upgrade-popup">
-  <h3>⚒️ Upgrade</h3>
-  <div class="upg-slots">
-    <div class="upg-slot" id="upg-item-slot" onclick="pickUpgItem()">Item</div>
-    <div class="upg-slot" id="upg-scroll-slot" onclick="pickUpgScroll()">Scroll</div>
-  </div>
-  <div class="upg-result" id="upg-result"></div>
-  <button id="upgrade-btn" onclick="doUpgrade()">⚒️ Upgrade</button>
-  <button id="upgrade-close" onclick="closeUpgrade()">Close</button>
+<div id="upgrade-popup" role="dialog" aria-modal="true" aria-labelledby="forge-title" data-state="idle">
+  <header class="forge-header"><div><small>THE ANCIENT ANVIL</small><h3 id="forge-title">Test your fortune</h3></div><button id="upgrade-close" onclick="closeUpgrade()">Close forge</button></header>
+  <div class="forge-layout"><div class="forge-stage"><div class="forge-ring" aria-hidden="true">✦</div><div class="upg-slots">
+    <button type="button" class="upg-slot" id="upg-item-slot" onclick="pickUpgItem()" aria-label="Choose equipment to upgrade">Choose equipment</button>
+    <span class="forge-plus" aria-hidden="true">+</span><button type="button" class="upg-slot" id="upg-scroll-slot" onclick="pickUpgScroll()" aria-label="Add upgrade scroll">Add scroll</button>
+  </div><div id="upg-item-name">Awaiting an offering</div><div class="forge-energy" aria-hidden="true"></div></div>
+  <div class="forge-controls"><div id="upg-materials"></div><div id="upg-preview"></div><p id="upg-odds"></p><button id="upg-trina" type="button" aria-pressed="false" onclick="toggleUpgradeTrina()">Add Trina · +30% chance</button><p id="upg-warning"></p><button id="upgrade-btn" onclick="doUpgrade()">Begin upgrade</button><div class="upg-result" id="upg-result" role="status" aria-live="polite"></div></div></div>
 </div>
 <div id="auction-popup">
   <h3>🏛️ Auction House</h3>
@@ -295,12 +279,32 @@ canvas{display:block}
   </div>
 </div>
 <div id="skill-tree-popup">
-  <h3>⚡ Skill Tree</h3>
-  <div class="skill-grid" id="skill-grid"></div>
-  <div class="skill-slot-select" id="skill-slot-select">
-    <button id="slot-btn-0">Slot 1</button>
-    <button id="slot-btn-1">Slot 2</button>
-    <button id="slot-btn-2">Slot 3</button>
+  <h3>Skills &amp; loadout</h3>
+  <div class="skills-layout">
+    <section class="skill-library" aria-label="Class skills">
+      <p class="skill-step">1. Choose a skill</p>
+      <div class="skill-filters" role="group" aria-label="Filter skills">
+        <button onclick="filterSkillTree('all')" data-skill-filter="all" aria-pressed="true">All</button>
+        <button onclick="filterSkillTree('available')" data-skill-filter="available" aria-pressed="false">Unlocked</button>
+        <button onclick="filterSkillTree('equipped')" data-skill-filter="equipped" aria-pressed="false">On your bar</button>
+      </div>
+      <div class="skill-grid" id="skill-grid"></div>
+    </section>
+    <aside class="skill-assignment" aria-label="Assign to combat bar">
+      <p class="skill-step">2. Choose its slot</p>
+      <p id="skill-selection-summary">Select a skill from the list.</p>
+      <div class="skill-slot-select" id="skill-slot-select" aria-label="Five skill slots">
+        <button id="slot-btn-0">Slot 1</button>
+        <button id="slot-btn-1">Slot 2</button>
+        <button id="slot-btn-2">Slot 3</button>
+        <span class="skill-target-preview" aria-hidden="true">🎯<small>Target</small></span>
+        <button id="slot-btn-3">Slot 4</button>
+        <button id="slot-btn-4">Slot 5</button>
+      </div>
+      <p class="skill-slot-hint">Slots match your combat buttons. Assigning a skill already on your bar swaps the two slots. Cooldowns stay with the skill.</p>
+      <p id="skill-assignment-status" role="status" aria-live="polite"></p>
+      <p id="skill-ultimate-note"></p>
+    </aside>
   </div>
   <button id="skill-tree-close">Close</button>
 </div>
@@ -309,32 +313,41 @@ canvas{display:block}
 var selectedClass=null;
 function selectClass(cls){selectedClass=cls;document.querySelectorAll('.class-card').forEach(function(x){x.classList.remove('selected')});document.querySelector('[data-class="'+cls+'"]').classList.add('selected');document.getElementById('start-btn').style.display='block'}
 function loadGame(){window._loadGame=true;document.getElementById('start-btn').click()}
-if(localStorage.getItem('arpg_save'))document.getElementById('continue-btn').style.display='block';
+try {if(localStorage.getItem('arpg_save')||localStorage.getItem('arpg_save_backup'))document.getElementById('continue-btn').style.display='block';}catch(e){}
 </script>
 <script src="js/lib/three.min.js"></script>
 <script src="js/data/classes.js"></script>
 <script src="js/data/items.js"></script>
 <script src="js/data/maps.js"></script>
+<script src="js/data/warfront.js"></script>
+<script src="js/data/itemization.js"></script>
 <script src="js/data/quests.js"></script>
 <script src="js/state.js"></script>
+<script src="js/systems/rules.js"></script>
 <script src="js/systems/hud.js"></script>
+<script src="js/visuals/item-icons.js"></script>
 <script src="js/systems/inventory.js"></script>
 <script src="js/systems/auction.js"></script>
 <script src="js/systems/skills.js"></script>
 <script src="js/systems/combat.js"></script>
+<script src="js/systems/actions.js"></script>
+<script src="js/systems/skill-mechanics.js"></script>
+<script src="js/systems/progression.js"></script>
 <script src="js/systems/companions.js"></script>
+<script src="js/systems/economy.js"></script>
+<script src="js/systems/expeditions.js"></script>
+<script src="js/systems/warfront.js"></script>
+<script src="js/visuals/environment.js"></script>
+<script src="js/visuals/effects.js"></script>
+<script src="js/visuals/characters.js"></script>
+<script src="js/visuals/monsters.js"></script>
 <script src="js/systems/animations.js"></script>
 <script src="js/systems/player.js"></script>
 <script src="js/systems/world.js"></script>
+<script src="js/systems/interface.js"></script>
+<script src="js/systems/save-transfer.js"></script>
 <script src="js/main.js"></script>
-<script>
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').then(function() {
-    console.log('SW registered');
-  }).catch(function(e) {
-    console.log('SW failed:', e);
-  });
-}
-</script>
+<script>initializeInterface();</script>
+<script>initializeReleaseUpdates();</script>
 </body>
 </html>

@@ -1,3 +1,45 @@
+# Current release: v0.13.4 (website)
+
+Play at [zelveron-isometric-arpg.pages.dev](https://zelveron-isometric-arpg.pages.dev/). Save manually before using the [update launcher](https://zelveron-isometric-arpg.pages.dev/update). Autosave is disabled; keep exported backups of important progress.
+
+Latest changes: [HUNTING_AND_BUILD_CHOICES.md](HUNTING_AND_BUILD_CHOICES.md) covers expanded monster camps, 150 new equipment alternatives and AI build preferences. [PVP_BALANCE_CHANGES.md](PVP_BALANCE_CHANGES.md) documents faction parity and the solo player's approximately 1.75× baseline advantage. See [MANUAL_SAVING.md](MANUAL_SAVING.md) and [SAVE_RECOVERY_FIX.md](SAVE_RECOVERY_FIX.md) for saving and recovery.
+
+[MULTIPLAYER_PLAN.md](MULTIPLAYER_PLAN.md) is a proposal for later implementation. The current release remains single-player with AI adventurers.
+
+For local development, use Node.js 22 or newer, run `npm ci`, then `npm start`. The web build is generated with `npm run build:web`; generated releases, personal saves, local credentials and APKs are not source files. The Android wrapper and build scripts remain available for future builds.
+
+See [ITEMIZATION_CHANGES.md](ITEMIZATION_CHANGES.md) for the catalogue-wide rarity rebalance, high-rank power curve, accessory combining and elemental weapon effects. [ITEM_CATALOGUE.md](ITEM_CATALOGUE.md) lists every item and its final stats.
+
+See [FIVE_SKILL_UI_CHANGES.md](FIVE_SKILL_UI_CHANGES.md) for the five-slot combat bar, clearer skill loadout window, preserved save choices and cooldowns, and killfeed placement clear of combat controls.
+
+See [FRONTIER_UI_FIXES.md](FRONTIER_UI_FIXES.md) for safe Eslant arrival, the open Crownscar bowl, selected-enemy HP, PvP killfeed, player-style orcs, larger characters, persistent popup close buttons and Trina upgrades. This release updates the website only; existing APKs contain an older release.
+
+See [ASSASSIN_FRONTIER_GUILD_CHANGES.md](ASSASSIN_FRONTIER_GUILD_CHANGES.md) for the single-target assassin rework, extended reach, interruptible priest casts, 12-minute party blessings, expanded Crownscar battlefield and persistent guild roster.
+
+Previous release: [COMBAT_FEEL_CHANGES.md](COMBAT_FEEL_CHANGES.md) for contact-timed rogue attacks, player-only damage numbers, blue healing circles, distinct ranged attacks and smoother PvP recovery.
+
+See [BOSS_LOOT_PVP_CHANGES.md](BOSS_LOOT_PVP_CHANGES.md) for the Runesmith selection fix, stronger named orc players, PvP autobot restriction, explicit set bonuses, rarer dangerous bosses and level-based loot. [MONSTER_LOOT_TABLES.md](MONSTER_LOOT_TABLES.md) lists every monster’s potential drops. The new Guide also exposes these tables in game. Next development priorities: [DEVELOPMENT_ROADMAP.md](DEVELOPMENT_ROADMAP.md).
+
+See [LANDSCAPE_FORGE_CHANGES.md](LANDSCAPE_FORGE_CHANGES.md) for landscape touch controls, scroll-safe shops, the destructive upgrade forge, equipment comparisons, AI stat repair and manual-movement autobot targeting.
+
+Play on iPhone or desktop: **https://zelveron-isometric-arpg.pages.dev/** (free static hosting).
+
+See [WARFRONT_AND_BALANCE.md](WARFRONT_AND_BALANCE.md) for the faction battlefield, National Points, larger independent AI population, clearer HUD, repaired map borders, and all five class stat formulas. Enter Sundered March from the Town travel gate at level 20.
+
+See [MOBILE_FIXES.md](MOBILE_FIXES.md) for the iPhone Home Screen startup repair, portrait/landscape minimap, touch inventory, single combat log and illustrated item icons. If an older shortcut fails, open https://zelveron-isometric-arpg.pages.dev/update online and choose Play latest version; keep website data intact.
+
+See [AI_SKILLS_RELEASE.md](AI_SKILLS_RELEASE.md) for iPhone installation/save transfer, the AI economy audit, all five class roles, implemented skill mechanics, verification and Cloudflare deployment. Progress saves per device; transfer it with the in-game export/import feature. Run `npm run deploy:cloudflare` to publish a verified build to the same address.
+
+See [MOONFEN_CHANGES.md](MOONFEN_CHANGES.md) for the 96 monster designs, weapon proportions, new level 15–24 region and portable save backups. Run `npm run test:content` for species, regional progression and save-transfer checks.
+
+Windows: double-click **Play Latest Game.cmd** in this project or the parent MMO folder. It builds the current local code and opens a versioned launch page at `http://127.0.0.1:4173/update.html`. Save and close older game tabs first. See [FEEDBACK_CHANGES.md](FEEDBACK_CHANGES.md) for the six-member party, active town adventurers, autobot fixes, readable daggers, town service layout and update flow.
+
+See [GRAPHICS_CHANGES.md](GRAPHICS_CHANGES.md) for the environment, character, equipment and skill-effects overhaul. Run `npm run test:graphics` for render and resource checks.
+
+See [GAMEPLAY_CHANGES.md](GAMEPLAY_CHANGES.md) for the current combat rules, AI behavior, migration notes, tests and release instructions. Run `npm ci`, `npm test`, and `npm start` to play locally. `npm run build:web` produces the standalone web release. Existing APKs are older snapshots; see [ANDROID_BUILD.md](ANDROID_BUILD.md) for historical Android build instructions. The notes below are historical development notes; their old formulas and build paths are superseded by the v0.3 guide.
+
+---
+
 # Isometric ARPG — Developer Handoff / README
 
 > **Audience:** the next AI agent (or human) that will develop this game.
@@ -14,8 +56,8 @@ just open `index.html`. All JS is classic `<script>` tags sharing one global sco
 ## 0. How to run & test
 
 - **Run:** open `index.html` in a browser. No server needed.
-- **Desktop controls:** WASD/arrows move, mouse aims, click a mob to target, `1`/`2`/`3` cast skills,
-  `4` casts the ultimate, `I` toggles inventory.
+- **Desktop controls:** WASD/arrows move, mouse aims, click a mob to target, `1` through `5` cast skills,
+  `R` casts the ultimate, `I` toggles inventory.
 - **Mobile controls:** drag the left half of the screen for a floating joystick; tap mobs to target;
   right-side buttons for attack/skills/ultimate; bottom menu for panels.
 - **Test hook:** the Town has a **Test NPC** (`t:'test'`) that grants gold, Lv.70, and full endgame gear
@@ -174,7 +216,7 @@ Everything is a top-level `let`/`const` in global scope.
 
 ### `systems/player.js`
 `recalc()` (recompute ATK/MHP/MANA/DEF/SPD from class + stats + gear), `lvUp()`, `startGame()`,
-`rebuildSkills()`, `newGameInit()`, `loadSavedGame()`, `saveGame()`, `autoSave()`, `doStart()`,
+`rebuildSkills()`, `newGameInit()`, `loadSavedGame()`, `saveGame()`, `markSaveDirty()`, `doStart()`,
 `playerDied()`.
 - **Damage formulas (verified):**
   - ATK ≈ `weaponAtk*(1+stat*0.01) + stat*2 + (lv-1)*8 + PCLS.atk*0.3` (weaponAtk already tier-scaled).
@@ -293,7 +335,7 @@ plus deco builders (`mkTownDeco/mkTree/mkVolcanoDeco/mkIceDeco/mkEslantDeco/mkNP
 | `talk` | `questTalk(npcName)` ← `handleNPC` | immediate (on `q.map`) |
 
 `completeQuest(q)` grants gold + XP (leveling up via `while (exp >= reqExp) lvUp()`) + optional item,
-then `updateHUD()` + `autoSave()`.
+then `updateHUD()` + `markSaveDirty()`.
 
 ---
 
@@ -347,16 +389,17 @@ edit `buildHero`, `buildMob`, or the tier-aware `applyGearVisuals`.
 - `spawnBoss()` — scales via `BOSS_BALANCE`, bigger model (`scale 1.5`), `_isBoss:true`,
   boss bar + hit-stop intro.
 - `teleport(k)` — level gates (`mapLevelReq`), Abyss daily cooldown, then `buildMap` + move player +
-  autosave.
+  mark pending save changes in memory.
 - `openTravelMenu(pd)` — destination list w/ level reqs and Abyss cooldown countdown.
 
 ---
 
 ## 10. Save / load
 
-- `saveGame()` → `localStorage['arpg_save']` JSON with `ver = SAVE_VERSION` (= 2).
-- Auto-saves on: level up, teleport, equip, upgrade, death, NPC transactions, loadout save.
-- `loadSavedGame()` parses defensively (`||` defaults) and falls back to `newGameInit()` on corruption.
+- `saveGame()` → `localStorage['arpg_save']` JSON with `ver = SAVE_VERSION` (= 3).
+- Saving is manual in v0.13.2. Use the 💾 Save button, or explicitly choose Save & restart when updating. No periodic, gameplay-event, hidden-tab or exit autosaves run.
+- `markSaveDirty()` only sets an in-memory flag; it never serializes or writes storage.
+- `loadSavedGame()` checks existing saves and recovery copies. Failed loads preserve the stored data and return to character selection without creating a new adventure.
 - Persisted: class, stats, level, gold/bank/potions, `inv`, `equip`, `map`, `quests`, `companions` +
   `party` (restored via `restoreCompanions`), loadouts, bot settings, `_dailyAbyss`.
 
@@ -416,9 +459,7 @@ Then load `index.html` in Playwright and assert no `pageerror`. Use `page.evalua
 
 ## 14. Android APK build
 
-See repo memory `apk-build.md`. Scripts: `make-apk.bat` (full), `build-final.bat` (fast rebuild),
-`fix-kotlin.bat` (Kotlin duplicate-class patch). Uses JDK 21 (`%TEMP%\jdk21`) + Android SDK; Capacitor
-project in `%TEMP%\arpg-apk-build`. Output: `IsometricARPG.apk`.
+See [ANDROID_BUILD.md](ANDROID_BUILD.md). The maintained Capacitor project is `mobile/android`; run `npm run build:apk` with JDK 21 and the Android SDK. The legacy entry points `make-apk.bat`, `build-apk.bat` and `build-final.bat` delegate to the same checked build script. Do not run the historical `fix-kotlin.bat` patch.
 
 ---
 

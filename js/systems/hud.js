@@ -14,12 +14,12 @@ function trackBestPotion() {
 }
 
 // Effective restore amount of the best owned potion (flat vs % of max)
-function bestPotHeal() {
-  return Math.max(_hpPotHeal || 0, Math.floor((_hpPotHealPct || 0) * P.mhp));
+function displayedPotionRestore(type) {
+  var amount=Math.max(0,...Object.keys(potionBag).filter(id=>potionBag[id]>0&&ITEM_BY_ID[id]&&ITEM_BY_ID[id].t===type+'_potion').map(id=>{var it=ITEM_BY_ID[id];return type==='hp'?(it.heal||P.mhp*(it.healPct||0)):(it.mana||P.mmana*(it.manaPct||0));}));
+  return type==='hp'&&isWarActor(P)?Math.min(amount,P.mhp*WAR_POTION_FRACTION):amount;
 }
-function bestPotMana() {
-  return Math.max(_mpPotMana || 0, Math.floor((_mpPotManaPct || 0) * P.mmana));
-}
+function bestPotHeal() { return Math.round(displayedPotionRestore('hp')); }
+function bestPotMana() { return Math.round(displayedPotionRestore('mp')); }
 
 function updateHUD() {
   hpFill.style.width  = (P.hp / P.mhp * 100) + '%';
@@ -30,12 +30,13 @@ function updateHUD() {
   $('hp-num').textContent = Math.ceil(P.hp) + '/' + P.mhp;
   $('mp-num').textContent = Math.ceil(P.mana) + '/' + P.mmana;
   var hpPotLabel = document.getElementById('hp-potion-label');
-  if (hpPotLabel) hpPotLabel.textContent = '🧪' + hpPotions + (hpPotions > 0 ? '+' + (bestPotHeal() || 40) : '');
+  if (hpPotLabel) hpPotLabel.textContent = '🧪' + hpPotions + (hpPotions > 0 ? '+' + (bestPotHeal() || 40)+(isWarActor(P)?'/4s':'') : '');
   var mpPotLabel = document.getElementById('mp-potion-label');
   if (mpPotLabel) mpPotLabel.textContent = '💧' + mpPotions + (mpPotions > 0 ? '+' + (bestPotMana() || 40) : '');
   // Regen indicator
-  $('hp-regen').textContent = '+3.0/s';
-  $('mp-regen').textContent = '+1.5/s';
+  var resting=(P._combatUntil||0)<gameTime;
+  $('hp-regen').textContent = '+'+(P.dead?0:resting?P.mhp*0.025:0).toFixed(1)+'/s';
+  $('mp-regen').textContent = '+'+(P.dead?0:resting?Math.max(3,P.mmana*0.035):P.combatManaRegen).toFixed(1)+'/s';
   $('gold-display').textContent = '💰 ' + gold;
   // Quick stats
   var statEl = document.getElementById('quick-stats');
@@ -81,37 +82,15 @@ function updateHUD() {
 }
 
 function addLog(m) {
-  logCombat('sys', m);
-  var existing = lootLog.querySelectorAll('div');
-  if (existing.length >= 6) existing[0].remove();
-  const d = document.createElement('div');
-  d.textContent = m;
-  d.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
-  lootLog.appendChild(d);
-  setTimeout(function() { if (d.parentElement) d.remove(); }, 5000);
+  logCombat('sys',m);
+  if(/defeated:|coins| XP|picked up|obtained|received|loot/i.test(m))return;
+  // A single brief notification for actions/errors. Damage lives only in the log.
+  if(document.getElementById('combat-log-panel').style.display==='block')return;
+  lootLog.textContent=m;lootLog.hidden=false;
+  clearTimeout(addLog.timer);addLog.timer=setTimeout(function(){lootLog.textContent='';lootLog.hidden=true;},4000);
 }
-
-function addDmgDone(m) {
-  logCombat('done', m);
-  var existing = lootLog.querySelectorAll('div');
-  if (existing.length >= 6) existing[0].remove();
-  var d = document.createElement('div');
-  d.innerHTML = '<span style=\'color:#4f4\'>⚔ ' + m + '</span>';
-  d.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:7px';
-  lootLog.appendChild(d);
-  setTimeout(function() { if (d.parentElement) d.remove(); }, 4000);
-}
-
-function addDmgTaken(m) {
-  logCombat('taken', m);
-  var existing = lootLog.querySelectorAll('div');
-  if (existing.length >= 6) existing[0].remove();
-  var d = document.createElement('div');
-  d.innerHTML = '<span style=\'color:#f44\'>💥 ' + m + '</span>';
-  d.style.cssText = 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:7px';
-  lootLog.appendChild(d);
-  setTimeout(function() { if (d.parentElement) d.remove(); }, 4000);
-}
+function addDmgDone(m){logCombat('done',m);}
+function addDmgTaken(m){logCombat('taken',m);}
 
 // ── Combat log panel (persistent scrollable damage/activity feed) ──
 function logCombat(kind, msg) {
@@ -146,7 +125,8 @@ function toggleCombatLog() {
   var panel = document.getElementById('combat-log-panel');
   if (!panel) return;
   if (panel.style.display === 'block') { panel.style.display = 'none'; }
-  else { renderCombatLog(); panel.style.display = 'block'; }
+  else { renderCombatLog(); panel.style.display = 'block';lootLog.textContent='';lootLog.hidden=true; }
+  document.getElementById('combat-log-btn').setAttribute('aria-expanded',panel.style.display==='block'?'true':'false');
 }
 
 function updateCharTab() {
@@ -163,15 +143,25 @@ function updateCharTab() {
   for (var k in equip) {
     var it = equip[k];
     if (!it) continue;
-    bonusStr += (it.strB || 0);
-    bonusDex += (it.dexB || 0);
-    bonusInt += (it.intB || 0);
+    bonusStr += Math.round(itemStat(it,'strB'));
+    bonusDex += Math.round(itemStat(it,'dexB'));
+    bonusInt += Math.round(itemStat(it,'intB'));
     bonusHp += (it.hpB || 0);
   }
   $('cs-str').textContent = P.str + ' + ' + bonusStr;
   $('cs-dex').textContent = P.dex + ' + ' + bonusDex;
   $('cs-int').textContent = P.int + ' + ' + bonusInt;
-  $('cs-hs').textContent  = P.hpStat + ' + ' + bonusHp;
+  $('cs-hs').textContent=P.hpStat+' (+'+Math.round(Object.values(equip).reduce((n,it)=>n+itemStat(it,'hpB'),0))+' gear HP)';
+  $('cs-national').textContent=Math.floor(P.nationalPoints||0);
+  var breakdown=P.statBreakdown;
+  $('cs-breakdown').textContent='Attack before buffs — class: '+breakdown.classAttack.toFixed(1)+', set: '+breakdown.setAttack+', weapons: '+Math.round(breakdown.weaponAttack)+', primary stat: '+Math.round(breakdown.primaryAttack)+', level training: '+Math.round(breakdown.levelAttack)+', other gear: '+Math.round(breakdown.gearAttack)+'. Critical hits: ×'+P.critMult+'. Resistances: '+Object.entries(P.resistances).map(([k,v])=>k.replace('Res','')+' '+Math.min(65,Math.max(0,v)).toFixed(0)+'%').join(', ')+'. Range bonus: '+(P.atkRange||0).toFixed(1)+'. Incoming damage modifier: '+Math.round((P.dmgTaken||0)*100)+'%.';
+  $('cs-derived').textContent='Armor reduction '+Math.round((1-armorMultiplier(P.def))*100)+'% · Critical '+(P.critChance*100).toFixed(1)+'% · Attack interval '+(.85/P.atkSpeed).toFixed(2)+'s · Combat mana +'+P.combatManaRegen.toFixed(1)+'/s';
+  $('cs-derived').textContent+=' · Gear ward '+Math.round((P.gearGuard||0)*100)+'% · Healing +'+Math.round(((P.healPower||1)-1)*100)+'% · Damage skills +'+Math.round(((P.skillPower||1)-1)*100)+'%';
+  if(P.map==='warfront')$('cs-derived').textContent+=' · PvP hero advantage: 1.75× baseline · Both AI factions match your battlefield level';
+  var setPanel=$('cs-sets');
+  if(!setPanel){setPanel=document.createElement('div');setPanel.id='cs-sets';setPanel.className='set-bonus-details';$('cs-derived').after(setPanel);}
+  var active=getActiveSetBonus(equip);
+  setPanel.textContent=(active?'Active set: '+active.set.name+' ('+active.count+'/'+active.set.minPieces+')\n'+setBonusDescription(active.set):'No active set bonus.')+'\nOnly one set bonus applies: the set with the most distinct equipped pieces. Ties use the first qualifying set.';
 }
 
 function updateBuffsDisplay() {
@@ -213,32 +203,24 @@ function updateStatusBar() {
 }
 
 // ── Combo / kill-streak display ──
-function updateComboUI() {
-  var el = document.getElementById('combo-display');
-  if (!el) return;
-  if (_combo >= 2) {
-    el.style.display = 'block';
-    el.textContent = 'x' + _combo + ' COMBO';
-  } else {
-    el.style.display = 'none';
-  }
-}
+function updateComboUI() { var el=$('combo-display');if(el)el.style.display='none'; }
 
-// ── Boss health bar ──
-function showBossBar(name, mhp) {
-  var wrap = document.getElementById('boss-bar-wrap');
-  if (!wrap) return;
-  document.getElementById('boss-bar-name').textContent = '☠️ ' + name;
-  document.getElementById('boss-bar-fill').style.width = '100%';
-  wrap.style.display = 'block';
+// A bounded, fading edge feed for faction-player deaths, never monster loot.
+var warKillfeed=[];
+function warActorName(a){return a===P?'You':a?.name||a?.def?.n||'Environment';}
+function addWarKill(source,victim){
+  if(P.map!=='warfront'||!source||!victim||(!victim._warOrc&&victim!==P&&!companions.includes(victim)))return;
+  warKillfeed.unshift({killer:warActorName(source),victim:warActorName(victim),faction:warFaction(source),until:gameTime+7});
+  warKillfeed.length=Math.min(3,warKillfeed.length);updateWarKillfeed();
 }
-function updateBossBar(hp, mhp) {
-  var wrap = document.getElementById('boss-bar-wrap');
-  if (!wrap || wrap.style.display === 'none') return;
-  var pct = Math.max(0, Math.min(100, (hp / mhp) * 100));
-  document.getElementById('boss-bar-fill').style.width = pct + '%';
-}
-function hideBossBar() {
-  var wrap = document.getElementById('boss-bar-wrap');
-  if (wrap) wrap.style.display = 'none';
+function updateWarKillfeed(){
+  var feed=$('pvp-killfeed');if(!feed)return;
+  warKillfeed=P.map==='warfront'?warKillfeed.filter(row=>row.until>gameTime):[];
+  var signature=JSON.stringify(warKillfeed);if(feed.dataset.entries===signature)return;feed.dataset.entries=signature;
+  feed.replaceChildren();feed.hidden=!warKillfeed.length;
+  for(var entry of warKillfeed){
+    var row=document.createElement('div');row.className='killfeed-row '+entry.faction;
+    for(var text of [entry.killer,' ⚔ ',entry.victim]){var part=document.createElement('span');part.textContent=text;row.appendChild(part);}
+    row.title=entry.killer+' defeated '+entry.victim;feed.appendChild(row);
+  }
 }

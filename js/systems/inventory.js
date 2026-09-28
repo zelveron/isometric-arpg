@@ -23,14 +23,13 @@ function _getTooltip() {
   return _tooltip;
 }
 
-function showTooltip(it, x, y) {
-  var tip = _getTooltip();
+function itemDetailsHTML(it) {
   var tc = TIERS[it.tier] || TIERS.c;
   var tierColor = '#' + tc.clr.toString(16).padStart(6, '0');
 
   // Build tooltip HTML
   var html = '<div style="color:' + tierColor + ';font-weight:bold;font-size:13px;margin-bottom:4px">' +
-             it.icon + ' ' + it.n + ' <span style="font-size:10px">[' + tc.n + ']</span></div>';
+             itemIconHTML(it,56) + '<span>' + it.n + ' <small>[' + tc.n + ']</small></span></div>';
 
   // Upgrade level
   if ((it.upg || 0) > 0) {
@@ -40,8 +39,12 @@ function showTooltip(it, x, y) {
   // Stats (with tier scaling shown)
   var stats = getItemStats(it);
   if (stats !== 'No stats') {
-    html += '<div style="color:#ccc;margin-bottom:3px">' + stats + '</div>';
+    html += '<div class="item-stat-summary" style="color:#ccc;margin-bottom:3px">' + stats + '</div>';
   }
+
+  if(it.buildLabel)html+='<div class="item-trait-details"><b>'+it.buildLabel+'</b> · '+it.desc+'</div>';
+  if(it.traitName&&itemTraitDescription(it,window.selectedClass))html+='<div class="item-trait-details"><b>'+it.traitName+'</b><br>'+itemTraitDescription(it,window.selectedClass)+(it.classTraits?' · Adapts to your class':'')+'</div>';
+  if(isAccessory(it))html+='<div class="item-trait-details">Combine 3 identical accessories at the same rank. Maximum +5. No scroll needed.</div>';
 
   // Requirements
   if (it.reqLv) {
@@ -63,7 +66,7 @@ function showTooltip(it, x, y) {
   }
 
   // Type badge
-  var typeNames = { weapon: '⚔️ Weapon', helmet: '⛑️ Helmet', gauntlet: '🤖 Gauntlet', pauldron: '🦺 Pauldron',
+  var typeNames = { weapon: '⚔️ Weapon', helmet: '⛑️ Helmet', gauntlet: '🛡️ Body armor', pauldron: '🦺 Pauldron',
                     boots: '👢 Boots', gloves: '🧤 Gloves', shield: '🛡️ Shield', ring: '💍 Ring',
                     earring: '💎 Earring', pendant: '📿 Pendant', belt: '⛓️ Belt', speed_potion: '⚡ Speed Potion' };
   html += '<div style="color:#888;font-size:9px;margin-top:2px">' + (typeNames[it.t] || it.t) + '</div>';
@@ -73,15 +76,8 @@ function showTooltip(it, x, y) {
   }
 
   // ── Set membership indicator ──
-  var setInfo = typeof findSetForItem === 'function' ? findSetForItem(it.id) : null;
-  if (setInfo) {
-    var equippedCount = 0;
-    for (var k3 in equip) { if (equip[k3] && setInfo.set.items.indexOf(equip[k3].id) >= 0) equippedCount++; }
-    var setActive = equippedCount >= setInfo.set.minPieces;
-    html += '<div style="color:' + (setActive ? '#8f8' : '#aaa') + ';margin-top:3px;font-size:10px">' +
-            setInfo.set.icon + ' ' + setInfo.set.name + ' (' + equippedCount + '/' + setInfo.set.minPieces + ')' +
-            (setActive ? ' ✓ bonus active' : '') + '</div>';
-  }
+  var setText=itemSetDescription(it);
+  if(setText)html+='<div class="set-bonus-details">'+setText+'</div>';
 
   // ── On-hit proc affix ──
   if (it.proc && typeof PROCS !== 'undefined' && PROCS[it.proc]) {
@@ -99,40 +95,18 @@ function showTooltip(it, x, y) {
     }
   }
 
-  // ── Comparison vs currently equipped item ──
-  var slotMap = { weapon:'weapon1', shield:'weapon2', helmet:'helmet', gauntlet:'gauntlet', pauldron:'pauldron',
-                  boots:'boots', gloves:'gloves', ring:'ring1', earring:'earring1', pendant:'pendant', belt:'belt', armor:'gauntlet' };
-  var compSlot = slotMap[it.t];
-  if (compSlot && equip[compSlot]) {
-    var eq = equip[compSlot];
-    var cmp = getItemStats(it);
-    var cmpStats = getItemStats(eq);
-    if (cmp !== 'No stats' && cmpStats !== 'No stats') {
-      var itStats = parseStats(it);
-      var eqStats = parseStats(eq);
-      html += '<div style="border-top:1px solid #444;margin-top:4px;padding-top:4px;font-size:9px">';
-      html += '<div style="color:#888;margin-bottom:2px">Equipped: ' + eq.icon + ' ' + eq.n + '</div>';
-      var keys = ['ATK','DEF','HP','Mana','SPD'];
-      for (var ck = 0; ck < keys.length; ck++) {
-        var k2 = keys[ck];
-        var a = itStats[k2] || 0, b = eqStats[k2] || 0;
-        if (a !== 0 || b !== 0) {
-          var diff = a - b;
-          var clr = diff > 0 ? '#8f8' : (diff < 0 ? '#f88' : '#888');
-          html += '<div style="color:' + clr + '">' + k2 + ': ' + a + ' vs ' + b + (diff !== 0 ? ' (' + (diff > 0 ? '+' : '') + diff + ')' : '') + '</div>';
-        }
-      }
-      html += '</div>';
-    }
-  }
-
-  tip.innerHTML = html;
+  return html;
+}
+function showTooltip(it, x, y) {
+  // Touch uses the persistent inspector; synthesized hover must not cover it.
+  if(window.matchMedia('(hover: none)').matches)return;
+  var tip = _getTooltip();
+  tip.innerHTML = itemDetailsHTML(it);
+  tip.appendChild(equipmentComparison(it));
   tip.style.display = 'block';
 
   // Position: prefer right/below cursor, clamp to viewport
-  var tx = x + 15, ty = y + 10;
-  if (tx + 200 > window.innerWidth) tx = x - 210;
-  if (ty + 160 > window.innerHeight) ty = y - 170;
+  var rect=tip.getBoundingClientRect(),tx=Math.min(x+15,innerWidth-rect.width-8),ty=Math.min(y+10,innerHeight-rect.height-8);
   tip.style.left = Math.max(5, tx) + 'px';
   tip.style.top  = Math.max(5, ty) + 'px';
 }
@@ -142,21 +116,79 @@ function hideTooltip() {
   tip.style.display = 'none';
 }
 
+// Preview the actual character totals on a detached actor, including off-hand
+// scaling, primary stats, set bonuses, upgrades and resistance caps.
+function equipmentComparison(it) {
+  var root=document.createElement('div'); root.className='equipment-comparison';
+  var slots=itemSlots(it,window.selectedClass), preferred=bestSlotFor(P,it);
+  var labels={weapon1:'Main hand',weapon2:'Off hand',ring1:'Ring 1',ring2:'Ring 2',earring1:'Earring 1',earring2:'Earring 2'};
+  var base={...P,cd:PCLS,cls:window.selectedClass,equip:{...equip}}; deriveActorStats(base);
+  var fields=[['critChance','Critical chance',100],['critMult','Critical damage',100],['healPower','Healing power',100],['skillPower','Damage skill power',100],['gearGuard','Gear damage reduction',100],['atk','ATK'],['def','DEF'],['mhp','Max HP'],['mmana','Max mana'],['spd','Speed'],['atkSpeed','Attack speed',100],['atkRange','Range'],['dmgTaken','Damage taken',100,-1],['procRate','Proc rate',100]];
+  slots.forEach(function(slot) {
+    var old=equip[slot]; if(old===it)return;
+    var block=document.createElement('section'); block.className='comparison-slot'; block.dataset.slot=slot; root.appendChild(block);
+    var heading=document.createElement('h4'); heading.textContent='Replace '+(EQUIPMENT_LABELS[slot]||labels[slot]||slot); block.appendChild(heading);
+    var pair=document.createElement('div');pair.className='comparison-pair';block.appendChild(pair);
+    function card(item,label) {
+      var el=document.createElement('div');el.className='comparison-card';
+      var caption=document.createElement('small');caption.textContent=label;el.appendChild(caption);
+      if(item) {
+        el.insertAdjacentHTML('beforeend',itemIconHTML(item,36));
+        var name=document.createElement('strong');name.textContent=item.n+' +'+(item.upg||0);el.appendChild(name);
+        var rarity=document.createElement('span'),tier=TIERS[item.tier]||TIERS.c;
+        rarity.className='comparison-rarity';rarity.style.color='#'+tier.clr.toString(16).padStart(6,'0');rarity.textContent=tier.n;el.appendChild(rarity);
+        var stats=document.createElement('div');stats.className='comparison-current';stats.textContent=getItemStats(item);el.appendChild(stats);
+        if(item.buildLabel){var build=document.createElement('div');build.className='item-trait-details';build.textContent=item.buildLabel+' · '+item.desc;el.appendChild(build);}
+        if(item.traitName){var trait=document.createElement('div');trait.className='item-trait-details';trait.textContent=item.traitName+' · '+itemTraitDescription(item,window.selectedClass);el.appendChild(trait);}
+        var sets=itemSetDescription(item);
+        if(sets){var detail=document.createElement('div');detail.className='set-bonus-details';detail.textContent=sets;el.appendChild(detail);}
+      } else {var empty=document.createElement('strong');empty.textContent='Empty slot';el.appendChild(empty);}
+      pair.appendChild(el);
+    }
+    card(old,'CURRENTLY EQUIPPED');card(it,'SELECTED IN BAG');
+    var impact=document.createElement('div');impact.className='comparison-impact';impact.textContent='Your character: now → after equipping';block.appendChild(impact);
+    var next={...base,equip:{...equip,[slot]:it}}; deriveActorStats(next);
+    var changed=false;
+    function delta(label,before,after,percent,invert) {
+      var diff=Math.round((after-before)*10)/10; if(!diff)return;
+      changed=true; var row=document.createElement('div'); row.className='comparison-delta'; row.dataset.stat=label; row.dataset.delta=diff;
+      row.style.color=diff*(invert||1)>0?'#8f8':'#f88';
+      row.textContent=label+': '+(Math.round(before*10)/10)+' → '+(Math.round(after*10)/10)+' ('+(diff>0?'+':'')+diff+(percent?'%':'')+')'; block.appendChild(row);
+    }
+    fields.forEach(f=>delta(f[1],base[f[0]]*(f[2]||1),next[f[0]]*(f[2]||1),!!f[2],f[3]));
+    ['str','dex','int'].forEach(k=>delta(k.toUpperCase(),base.effectiveStats[k],next.effectiveStats[k]));
+    ['fire','ice','lightning','poison'].forEach(k=>delta(k+' resistance',Math.min(65,base.resistances[k+'Res']||0),Math.min(65,next.resistances[k+'Res']||0),true));
+    var note=document.createElement('div'); note.className='comparison-current';
+    note.textContent=(!changed?'No change to character totals. ':'')+(slot===preferred?'Equip button uses this slot.':'Use the named equip button to replace this slot.'); block.appendChild(note);
+  });
+  return root;
+}
+
 // â”€â”€ Refresh all stats / UI after gear change â”€â”€
 function refreshStats() {
   recalc(); applyGearVisuals(P.go, equip, PCLS.color); updInv(); updateHUD();
   if ($('char-popup').style.display === 'block') updateCharTab();
-  autoSave();
+  markSaveDirty();
 }
 var _selectedInvIdx = -1;
+var _selectedEquipSlot = null;
+var EQUIPMENT_LABELS={helmet:'Head',pauldron:'Shoulders',gauntlet:'Body',gloves:'Hands',boots:'Feet',weapon1:'Main hand',weapon2:'Off hand',ring1:'Ring 1',ring2:'Ring 2',earring1:'Ear 1',earring2:'Ear 2',pendant:'Neck',belt:'Waist'};
+function inventoryTab(name) {
+  ['bag','equipped'].forEach(function(key){
+    document.getElementById('inventory-'+key).hidden=key!==name;
+    var tab=document.getElementById('inventory-tab-'+key);tab.setAttribute('aria-selected',key===name?'true':'false');
+  });
+}
+function closeInventory(){invPopup.style.display='none';hideTooltip();}
 
 function updInv() {
+  var selectionPanel=document.getElementById('inv-selection'); if(selectionPanel && _selectedInvIdx<0)selectionPanel.innerHTML='';
   if (!invGrid) return;
   document.getElementById('inv-gold').textContent = '💰 ' + gold + 'g';
   invGrid.innerHTML = '';
 
   for (var i = 0; i < 24; i++) {
-    var s = document.createElement('div');
+    var s = document.createElement('button');s.type='button';s.setAttribute('aria-label','Empty bag slot '+(i+1));
     s.className = 'inv-slot';
     if (i === _selectedInvIdx) s.style.outline = '2px solid #f0c040';
     var it = inv[i];
@@ -164,10 +196,7 @@ function updInv() {
       s.style.borderColor = '#' + (itemColor(it) || 0x999999).toString(16).padStart(6, '0');
       s.style.color = s.style.borderColor;
       s.style.background = 'rgba(0,0,0,0.3)';
-      s.textContent = it.icon;
-      if ((it.qty || 0) > 1) s.textContent += '\n' + it.qty;
-      if ((it.upg || 0) > 0) s.textContent += '\n+' + it.upg;
-      if (it.locked) s.textContent += '\n🔒';
+      renderItemSlot(s,it);
 
       s.addEventListener('mouseenter', (function(item) {
         return function(e) { showTooltip(item, e.clientX, e.clientY); };
@@ -189,28 +218,26 @@ function updInv() {
   for (var j = 0; j < pdSlots.length; j++) {
     eqpKeys.push(pdSlots[j].dataset.slot);
   }
-  var slotNames = {
-    helmet:'⛑️', gauntlet:'🤖', pauldron:'🦺', boots:'👢', gloves:'🧤',
-    weapon1:'⚔️', weapon2:'🛡️', ring1:'💍', ring2:'💍', earring1:'💎', earring2:'💎', pendant:'📿', belt:'⛓️'
-  };
+
 
   for (var k = 0; k < pdSlots.length; k++) {
     var el = pdSlots[k], key = eqpKeys[k];
     if (equip[key]) {
       var eit = equip[key];
-      el.textContent = eit.icon;
+      renderItemSlot(el,eit);
       el.className = 'pd-slot filled';
       var c = '#' + (itemColor(eit) || 0x999999).toString(16).padStart(6, '0');
       el.style.color = c; el.style.borderColor = c;
-      el.addEventListener('mouseenter', (function(item) {
+      el.onmouseenter = (function(item) {
         return function(e) { showTooltip(item, e.clientX, e.clientY); };
-      })(eit));
-      el.addEventListener('mousemove', (function(item) {
+      })(eit);
+      el.onmousemove = (function(item) {
         return function(e) { showTooltip(item, e.clientX, e.clientY); };
-      })(eit));
-      el.addEventListener('mouseleave', function() { hideTooltip(); });
+      })(eit);
+      el.onmouseleave = function() { hideTooltip(); };
     } else {
-      el.textContent = slotNames[key] || '?';
+      el.innerHTML=itemIconHTML({t:({weapon1:'weapon',weapon2:'shield',gauntlet:'armor',ring1:'ring',ring2:'ring',earring1:'earring',earring2:'earring'})[key]||key,cls:window.selectedClass,n:'Empty',tier:'c'});
+      el.setAttribute('aria-label',(EQUIPMENT_LABELS[key]||key)+': empty');
       el.className = 'pd-slot';
       el.style.color = '#666'; el.style.borderColor = '#444';
       el.onmouseenter = null; el.onmousemove = null; el.onmouseleave = null;
@@ -218,35 +245,51 @@ function updInv() {
     el.onclick = (function(slotKey) {
       return function(e) { e.stopPropagation(); clickPaperDoll(slotKey); hideTooltip(); };
     })(key);
+    var label=document.createElement('span');label.className='equipment-slot-label';label.textContent=EQUIPMENT_LABELS[key]||key;el.appendChild(label);
+    el.classList.toggle('selected',_selectedEquipSlot===key);
   }
+  if(selectionPanel)showInventorySelection();
 }
 
 // â”€â”€ Select inventory item (click to equip) â”€â”€
 function selectInvItem(idx) {
-  var it = inv[idx];
-  if (!it) return;
-  // Consumable speed potion: use with one click
-  if (it.t === 'speed_potion') { useSpeedPotionFromInv(idx); return; }
-  // If already selected, deselect
-  if (_selectedInvIdx === idx) { _selectedInvIdx = -1; updInv(); return; }
-  // If another item was selected, swap
-  if (_selectedInvIdx >= 0) {
-    var tmp = inv[idx]; inv[idx] = inv[_selectedInvIdx]; inv[_selectedInvIdx] = tmp;
-    _selectedInvIdx = -1; updInv(); autoSave(); return;
+  _selectedEquipSlot=null;_selectedInvIdx=inv[idx]?idx:-1; updInv(); showInventorySelection();
+}
+function showInventorySelection() {
+  var panel=document.getElementById('inv-selection');
+  if(!panel) { panel=document.createElement('div'); panel.id='inv-selection'; document.getElementById('inv-close').before(panel); }
+  panel.innerHTML=''; var slot=_selectedEquipSlot,idx=_selectedInvIdx,it=slot?equip[slot]:inv[idx];
+  if(!it){panel.innerHTML='<p class="inventory-hint">Tap an item to inspect it.<br>Compare its stats, then choose an action.</p>';return;}
+  var details=document.createElement('div');details.className='item-details';details.innerHTML=itemDetailsHTML(it);panel.appendChild(details);
+  if(slot){var where=document.createElement('p');where.className='equipped-location';where.textContent='Equipped · '+EQUIPMENT_LABELS[slot];details.prepend(where);}
+  else if(isAuctionGear(it)) {
+    details.innerHTML='';details.appendChild(equipmentComparison(it));
+    var full=document.createElement('details');full.className='full-item-details';
+    var summary=document.createElement('summary');summary.textContent='Full item details & requirements';full.appendChild(summary);
+    var content=document.createElement('div');content.innerHTML=itemDetailsHTML(it);full.appendChild(content);details.appendChild(full);
   }
-  // Try to auto-equip directly
-  if (autoEquip(idx)) return;
-  // Can't auto-equip — select it for manual placement
-  _selectedInvIdx = idx; updInv();
+  if(isAuctionGear(it)&&!canEquip(P,it,bestSlotFor(P,it))) {
+    var requirement=document.createElement('p'); requirement.style.color='#f88';
+    requirement.textContent='Requirements not met. Comparison previews the item when you can equip it.'; details.appendChild(requirement);
+  }
+  var actions=document.createElement('div');actions.className='inventory-actions';panel.prepend(actions);
+  function button(label,fn,disabled) { var b=document.createElement('button');b.type='button';b.textContent=label;b.disabled=!!disabled;b.onclick=fn;actions.appendChild(b); }
+  if(slot)button(inv.includes(null)?'Unequip':'Bag full',()=>{if(equip[slot]===it)unequipItem(slot);},!inv.includes(null));
+  else if(isAuctionGear(it)){
+    var preferred=bestSlotFor(P,it),slots=itemSlots(it,window.selectedClass);
+    button('Equip',()=>{if(inv[idx]===it)equipInventoryItem(idx,preferred);},!canEquip(P,it,preferred));
+    if(slots.length>1)slots.forEach(s=>button('Equip · '+EQUIPMENT_LABELS[s],()=>{if(inv[idx]===it)equipInventoryItem(idx,s);},!canEquip(P,it,s)));
+  }
+  if(it.t==='speed_potion')button('Use',()=>{if(inv[idx]===it)useSpeedPotionFromInv(idx);});
+  button(it.locked?'Unlock':'Lock',()=>{if((slot?equip[slot]:inv[idx])!==it)return;it.locked=!it.locked;updInv();markSaveDirty();});
+  button('Deselect',()=>{_selectedInvIdx=-1;_selectedEquipSlot=null;updInv();});
 }
 
-// ── Use a speed potion directly from the inventory (one click) ──
 function useSpeedPotionFromInv(idx) {
   var it = inv[idx];
   if (!it || it.t !== 'speed_potion') return;
-  var now = performance.now() / 1000;
-  if (now < _potionCD) return; // cooldown active
-  _potionCD = now + 2; // 2s cooldown
+  if(!actorAlive(P)||(P._potionCD||0)>0)return;
+  P._potionCD=isWarActor(P)?WAR_POTION_COOLDOWN:GAME_RULES.potionCooldown;
   P.buffs = P.buffs || [];
   P.buffs = P.buffs.filter(function(b) { return b.name !== 'Swiftness'; });
   P.buffs.push({ name: 'Swiftness', icon: '⚡', stat: 'spd', val: 5, dur: 3600, timer: 3600, clr: 0x44aaff });
@@ -257,7 +300,7 @@ function useSpeedPotionFromInv(idx) {
   _selectedInvIdx = -1;
   updInv();
   updateHUD();
-  autoSave();
+  markSaveDirty();
 }
 
 // â”€â”€ Auto-equip: find the right slot and equip immediately â”€â”€
@@ -274,93 +317,37 @@ function autoEquip(idx) {
 
   var old = equip[slot];
   equip[slot] = { ...it };
-  inv[idx] = old;
+  inv[idx] = old; _selectedInvIdx=-1;
   refreshStats();
   addLog('Equipped ' + it.n);
   return true;
 }
 
 // â”€â”€ Find the best empty slot for an item â”€â”€
-function findBestSlot(it) {
-  var t = it.t;
-  // Map legacy types to new slots
-  var slotMap = {
-    'helmet': 'helmet', 'gauntlet': 'gauntlet', 'pauldron': 'pauldron',
-    'boots': 'boots', 'gloves': 'gloves', 'shield': 'weapon2',
-    'pendant': 'pendant', 'belt': 'belt', 'earring': 'earring1',
-    'ring': 'ring1', 'acc': 'ring1', 'armor': 'gauntlet'
-  };
-  // Weapon: respect class weapon slots
-  if (t === 'weapon') {
-    var wSlots = (PCLS && PCLS.weaponSlots) ? PCLS.weaponSlots : ['weapon1'];
-    // 2H classes: only weapon1
-    if (wSlots.length === 1 && wSlots[0] === 'weapon1') return 'weapon1';
-    // Dual-wield (assassin): weapon1 first, weapon2 second
-    if (!equip.weapon1) return 'weapon1';
-    if (!equip.weapon2) return 'weapon2';
-    return 'weapon1';
-  }
-  // Shield: only classes with shield slot (priest)
-  if (t === 'shield') {
-    var wSlots2 = (PCLS && PCLS.weaponSlots) ? PCLS.weaponSlots : [];
-    if (wSlots2.indexOf('shield') >= 0) return 'weapon2';
-    return null; // other classes cannot equip shields
-  }
-  // Earring: earring1 first, then earring2
-  if (t === 'earring') {
-    if (!equip.earring1) return 'earring1';
-    if (!equip.earring2) return 'earring2';
-    return 'earring1';
-  }
-  // Ring/acc: ring1 first, then ring2
-  if (t === 'ring' || t === 'acc') {
-    if (!equip.ring1) return 'ring1';
-    if (!equip.ring2) return 'ring2';
-    return 'ring1';
-  }
-  return slotMap[t] || null;
-}
+function findBestSlot(it) { return bestSlotFor(P,it); }
 
-// â”€â”€ Click paper-doll slot â”€â”€
 function clickPaperDoll(slot) {
-  // If we have a selected inventory item, try to equip it here
-  if (_selectedInvIdx >= 0 && inv[_selectedInvIdx]) {
-    var it = inv[_selectedInvIdx];
-    if (it.cls !== 'all' && it.cls !== window.selectedClass) { addLog('Wrong class!'); return; }
-    if (it.reqLv && P.lv < it.reqLv) { addLog('Need Lv.' + it.reqLv); return; }
-    // Enforce weapon slot restrictions
-    var foundSlot = findBestSlot(it);
-    if (!foundSlot || foundSlot !== slot) {
-      if (slot === 'weapon2' && it.t === 'weapon') {
-        var wSlots = (PCLS && PCLS.weaponSlots) ? PCLS.weaponSlots : ['weapon1'];
-        if (wSlots.length === 1 && wSlots[0] === 'weapon1') { addLog('Two-handed only!'); return; }
-      }
-      if (slot === 'weapon2' && it.t === 'shield') { addLog('Cannot equip shield!'); return; }
-    }
-    var old = equip[slot];
-    equip[slot] = { ...inv[_selectedInvIdx] };
-    inv[_selectedInvIdx] = old;
-    _selectedInvIdx = -1;
-  refreshStats();
-    addLog('Equipped ' + equip[slot].n);
-    return;
-  }
-  // No selected item — unequip to inventory
-  if (equip[slot]) {
-    var u = equip[slot]; equip[slot] = null;
-    var emptyIdx = inv.indexOf(null);
-    if (emptyIdx >= 0) inv[emptyIdx] = u;
-    else addLog('Inventory full!');
-    refreshStats();
-    addLog('Unequipped ' + u.n);
-  }
+  if(!Object.prototype.hasOwnProperty.call(equip,slot))return;
+  _selectedInvIdx=-1;_selectedEquipSlot=slot;updInv();
+}
+function equipInventoryItem(idx,slot) {
+  var it=inv[idx];if(!canEquip(P,it,slot)){addLog('This slot, class, level or stat requirement is not met.');return false;}
+  var old=equip[slot];equip[slot]=it;inv[idx]=old;_selectedInvIdx=-1;_selectedEquipSlot=slot;
+  refreshStats();addLog('Equipped '+it.n);return true;
+}
+function unequipItem(slot) {
+  var it=equip[slot];if(!it)return false;
+  var empty=inv.indexOf(null);if(empty<0){addLog('Inventory full.');return false;}
+  inv[empty]=it;equip[slot]=null;_selectedInvIdx=empty;_selectedEquipSlot=null;
+  refreshStats();addLog('Unequipped '+it.n);return true;
 }
 
 function addInv(it) {
-  var onCollect = function() { if (typeof questCollect === 'function') questCollect(it); };
-  if (it.t === 'hp_potion')  { hpPotions++; if ((it.heal || 0) > _hpPotHeal) _hpPotHeal = it.heal || 0; if ((it.healPct || 0) > _hpPotHealPct) _hpPotHealPct = it.healPct || 0; trackBestPotion(); updateHUD(); onCollect(); return true; }
-  if (it.t === 'mp_potion')  { mpPotions++; if ((it.mana || 0) > _mpPotMana) _mpPotMana = it.mana || 0; if ((it.manaPct || 0) > _mpPotManaPct) _mpPotManaPct = it.manaPct || 0; trackBestPotion(); updateHUD(); onCollect(); return true; }
-  if (it.t === 'scroll' || it.t === 'speed_potion') {
+  if(!it)return false;
+  var onCollect = function() { markSaveDirty(); if (typeof questCollect === 'function') questCollect(it); };
+  if (it.t === "hp_potion") { addPotion(P,it,1); updateHUD(); onCollect(); markSaveDirty(); return true; }
+  if (it.t === "mp_potion") { addPotion(P,it,1); updateHUD(); onCollect(); markSaveDirty(); return true; }
+  if (it.t === 'scroll' || it.t === 'speed_potion' || it.t === 'upgrade_booster') {
     for (var i = 0; i < 24; i++) {
       if (inv[i] && inv[i].id === it.id) { inv[i].qty = (inv[i].qty || 1) + 1; updInv(); onCollect(); return true; }
     }
@@ -373,214 +360,117 @@ function addInv(it) {
 // (Removed unused eqItem/tryUpgrade — equipping is handled by autoEquip/clickPaperDoll,
 //  and upgrading by the doUpgrade popup flow.)
 
-// â”€â”€ Upgrade UI â”€â”€
-var _upgItem = null;
-var _upgItemIdx = -1;
-var _upgScrollIdx = -1;
-
+// The forge commits once before its cosmetic reveal; closing/reloading cannot reroll.
+var _upgItem=null, _upgItemIdx=-1, _upgScrollIdx=-1, _upgTrina=null;
+var _upgradeBusy=false, _upgradeTimer=null, _upgradeReveal=null;
 function openUpgrade() {
-  _upgItem = null; _upgItemIdx = -1; _upgScrollIdx = -1;
-  document.getElementById('upg-item-slot').className = 'upg-slot';
-  document.getElementById('upg-item-slot').innerHTML = 'Item';
-  document.getElementById('upg-scroll-slot').className = 'upg-slot';
-  document.getElementById('upg-scroll-slot').innerHTML = 'Scroll';
-  document.getElementById('upg-result').textContent = '';
-  document.getElementById('upgrade-btn').style.display = 'none';
-  document.getElementById('upgrade-popup').style.display = 'block';
+  var popup=$('upgrade-popup');popup.style.display='block';
+  if(_upgradeBusy)return;
+  _upgItem=null;_upgItemIdx=-1;_upgScrollIdx=-1;_upgTrina=null;
+  popup.dataset.state='idle';$('upg-item-slot').className='upg-slot';$('upg-item-slot').textContent='Choose equipment';
+  $('upg-scroll-slot').className='upg-slot';$('upg-scroll-slot').textContent='Add scroll';
+  $('upg-result').textContent='Choose a weapon or armor + a Blessed Scroll, or combine three identical accessories.';
+  $('upg-item-name').textContent='Awaiting an offering';checkUpgReady();
 }
-
-function closeUpgrade() {
-  if (_upgItem && _upgItemIdx >= 0) { inv[_upgItemIdx] = _upgItem; _upgItem = null; }
-  if (_upgScrollIdx >= 0) {
-    // Return the consumed scroll
-    var scroll = { id:28, n:'Blessed Scroll', t:'scroll', cls:'all', icon:'📜', tier:'c', qty:1 };
-    if (inv[_upgScrollIdx] && inv[_upgScrollIdx].t === 'scroll') {
-      inv[_upgScrollIdx].qty = (inv[_upgScrollIdx].qty || 1) + 1;
-    } else {
-      var emptyIdx = inv.indexOf(null);
-      if (emptyIdx >= 0) inv[emptyIdx] = scroll;
-    }
-  }
-  _upgItem = null; _upgItemIdx = -1; _upgScrollIdx = -1;
-  document.getElementById('upgrade-popup').style.display = 'none';
-  updInv();
+function finishUpgradeReveal() {
+  if(!_upgradeReveal)return;
+  clearTimeout(_upgradeTimer);_upgradeTimer=null;
+  var result=_upgradeReveal;_upgradeReveal=null;_upgradeBusy=false;
+  $('upgrade-popup').dataset.state=result.success?'success':'failure';
+  var message=result.success?'SUCCESS · '+result.name+' is now +'+result.rank+'.'+(result.accessory?' Three pieces became one.':''):'DESTROYED · '+result.name+(result.accessory?' · all three accessories shattered.':' shattered. The item is gone.');
+  $('upg-result').textContent=message;
+  if(result.success&&inv[result.idx]===result.item) {
+    _upgItem=result.item;_upgItemIdx=result.idx;renderItemSlot($('upg-item-slot'),result.item);
+    $('upg-item-name').textContent=result.name+' · '+TIERS[result.item.tier].n+' · +'+result.rank;
+  } else { _upgItem=null;_upgItemIdx=-1;$('upg-item-slot').textContent='✧'; }
+  $('upg-scroll-slot').textContent='Add scroll';addLog(message);checkUpgReady();
 }
-
+function closeUpgrade() { finishUpgradeReveal();$('upgrade-popup').style.display='none';updInv(); }
 function pickUpgItem() {
-  // Show list of all upgradable items
-  var gearTypes = ['weapon','shield','helmet','gauntlet','pauldron','boots','gloves','ring','earring','pendant','belt','acc','armor'];
-  var upgradable = [];
-  for (var i = 0; i < 24; i++) {
-    if (inv[i] && gearTypes.includes(inv[i].t)) {
-      upgradable.push({ idx: i, it: inv[i] });
-    }
-  }
-  if (upgradable.length === 0) { addLog('No upgradable item in inventory!'); return; }
-
-  // Build a simple picker inside the upgrade popup
-  var result = document.getElementById('upg-result');
-  result.innerHTML = '<div style="font-size:10px;margin-bottom:4px">Pick item to upgrade:</div>';
-  for (var ui = 0; ui < upgradable.length; ui++) {
-    (function(u) {
-      var b = document.createElement('button');
-      b.textContent = u.it.icon + ' ' + u.it.n + ' (+' + (u.it.upg||0) + ')';
-      b.style.cssText = 'display:block;width:100%;margin:2px 0;padding:6px;background:rgba(255,255,255,0.08);border:1px solid #555;border-radius:6px;color:#fff;font-size:11px;cursor:pointer;text-align:left';
-      var clr = '#' + itemColor(u.it).toString(16).padStart(6,'0');
-      b.style.borderColor = clr; b.style.color = clr;
-      b.addEventListener('click', function() {
-        selectUpgItem(u.idx, u.it);
-      });
-      result.appendChild(b);
-    })(upgradable[ui]);
-  }
-  var cancel = document.createElement('button');
-  cancel.textContent = 'Cancel';
-  cancel.style.cssText = 'margin-top:6px;padding:4px 12px;background:rgba(200,50,50,0.3);color:#f88;border:1px solid #c0392b;border-radius:4px;cursor:pointer;font-size:10px';
-  cancel.addEventListener('click', function() { result.textContent = ''; });
-  result.appendChild(cancel);
+  if(_upgradeBusy)return;
+  var result=$('upg-result');result.innerHTML='';
+  var items=inv.map((it,idx)=>({it,idx})).filter(x=>isAuctionGear(x.it)&&!x.it.locked&&itemRank(x.it)<itemMaxUpgrade(x.it));
+  if(!items.length){result.textContent='No eligible items. Unequip or unlock an item first.';return;}
+  var list=document.createElement('div');list.className='forge-picker';result.appendChild(list);
+  items.forEach(function(x) {
+    var b=document.createElement('button');b.type='button';b.innerHTML=itemIconHTML(x.it,38);
+    var text=document.createElement('span');text.textContent=x.it.n+' +'+itemRank(x.it)+' · '+TIERS[x.it.tier].n+(isAccessory(x.it)?' · '+(1+accessoryIngredients(x.it,inv).length)+'/3 matching pieces':'');b.appendChild(text);
+    b.onclick=()=>selectUpgItem(x.idx,x.it);list.appendChild(b);
+  });
 }
-
-function selectUpgItem(idx, it) {
-  if (_upgItem) { inv[_upgItemIdx] = _upgItem; }
-  _upgItem = it; _upgItemIdx = idx;
-  inv[idx] = null;
-  var slot = document.getElementById('upg-item-slot');
-  slot.className = 'upg-slot filled';
-  slot.innerHTML = it.icon + '<br>' + (it.upg||0);
-  var clr = '#' + itemColor(it).toString(16).padStart(6,'0');
-  slot.style.color = clr; slot.style.borderColor = clr;
-  document.getElementById('upg-result').textContent = '';
-  checkUpgReady();
-  updInv();
+function selectUpgItem(idx,it) {
+  if(_upgradeBusy||inv[idx]!==it||!isAuctionGear(it)||it.locked||itemRank(it)>=itemMaxUpgrade(it))return;
+  var wasAccessory=isAccessory(_upgItem);_upgItem=it;_upgItemIdx=idx;$('upgrade-popup').dataset.state='idle';
+  if(isAccessory(it)||wasAccessory){_upgScrollIdx=-1;_upgTrina=null;$('upg-scroll-slot').textContent='Add scroll';}
+  $('upg-item-slot').className='upg-slot filled';renderItemSlot($('upg-item-slot'),it);
+  $('upg-item-name').textContent=it.n+' · '+TIERS[it.tier].n+' · +'+itemRank(it)+' → +'+(itemRank(it)+1);
+  $('upg-result').textContent=isAccessory(it)?'Three identical pieces at the same rank become one. Only unlocked, unequipped copies in your bag are used.':'Core stats surge at +7, +8, +9 and +10. Traits and resistances grow separately.';checkUpgReady();
 }
-
 function pickUpgScroll() {
-  // Return the previously-selected scroll before picking a new one
-  if (_upgScrollIdx >= 0) {
-    if (inv[_upgScrollIdx] && inv[_upgScrollIdx].t === 'scroll') {
-      inv[_upgScrollIdx].qty = (inv[_upgScrollIdx].qty || 1) + 1;
-    } else {
-      inv[_upgScrollIdx] = { id:28, n:'Blessed Scroll', t:'scroll', cls:'all', icon:'📜', tier:'c', qty:1 };
-    }
-    _upgScrollIdx = -1;
-  }
-  var si = -1;
-  for (var i = 0; i < 24; i++) {
-    if (inv[i] && inv[i].t === 'scroll') { si = i; break; }
-  }
-  if (si < 0) { addLog('No Blessed Scroll in inventory!'); return; }
-  _upgScrollIdx = si;
-  // Consume one scroll from the stack
-  if ((inv[si].qty || 1) > 1) {
-    inv[si].qty--;
-  } else {
-    inv[si] = null;
-  }
-  // Show remaining scroll count in the anvil
-  var remaining = 0;
-  for (var r = 0; r < 24; r++) {
-    if (inv[r] && inv[r].t === 'scroll') remaining += (inv[r].qty || 1);
-  }
-  var slot = document.getElementById('upg-scroll-slot');
-  slot.className = 'upg-slot filled';
-  slot.innerHTML = '📜<br>' + remaining;
-  slot.style.color = '#ccc';
-  slot.style.borderColor = '#ccc';
+  if(_upgradeBusy)return;
+  if(isAccessory(_upgItem)){checkUpgReady();return;}
+  _upgScrollIdx=inv.findIndex(it=>it&&it.t==='scroll'&&!it.locked);
+  if(_upgScrollIdx<0){$('upg-result').textContent='Buy a Blessed Scroll from the blacksmith first.';return;}
+  renderItemSlot($('upg-scroll-slot'),inv[_upgScrollIdx]);checkUpgReady();
+}
+function toggleUpgradeTrina(){
+  if(_upgradeBusy||!_upgItem||isAccessory(_upgItem)||upgradeChance(itemRank(_upgItem))>=1)return;
+  _upgTrina=_upgTrina?null:inv.find(it=>it?.id===158&&!it.locked)||null;
+  if(!_upgTrina&&!inv.some(it=>it?.id===158&&!it.locked))$('upg-result').textContent='Buy Trina’s Piece from Marshal Elowen for 2,500 National Points.';
   checkUpgReady();
-  updInv();
 }
-
+function forgeUpgradeChance(rank){return isAccessory(_upgItem)?accessoryCombineChance(_upgItem):Math.min(1,upgradeChance(rank)+(_upgTrina?.id===158&&inv.includes(_upgTrina)&&!_upgTrina.locked ? .30 : 0));}
 function checkUpgReady() {
-  document.getElementById('upgrade-btn').style.display =
-    (_upgItem && _upgScrollIdx >= 0) ? 'block' : 'none';
+  if(_upgradeBusy){
+    $('upgrade-btn').disabled=true;$('upgrade-btn').textContent='Forging…';
+    $('upg-item-slot').disabled=$('upg-scroll-slot').disabled=$('upg-trina').disabled=true;
+    $('upgrade-close').setAttribute('aria-label','Skip reveal and close forge');
+    return; // Keep the recipe preview unchanged until the saved result is revealed.
+  }
+  var it=_upgItem,accessory=isAccessory(it),rank=itemRank(it),max=itemMaxUpgrade(it),copies=accessory?accessoryIngredients(it,inv):[];
+  var cost=accessory?accessoryCombineCost(it):25+rank*35,ready=it&&!it.locked&&rank<max&&inv[_upgItemIdx]===it&&(accessory?copies.length===2:inv[_upgScrollIdx]?.t==='scroll'&&!inv[_upgScrollIdx].locked);
+  if(accessory||upgradeChance(rank)>=1||rank>=max||(_upgTrina&&(!inv.includes(_upgTrina)||_upgTrina.locked)))_upgTrina=null;
+  var btn=$('upgrade-btn');btn.style.display='block';btn.disabled=_upgradeBusy||!ready||gold<cost;
+  btn.textContent=_upgradeBusy?'Forging…':it?rank>=max?'Maximum rank reached':(accessory?'Combine 3 → 1':'Begin upgrade')+' · '+cost+'g':'Choose an item';
+  $('upg-odds').textContent=rank>=max?'Masterwork · maximum rank':it?Math.round(forgeUpgradeChance(rank)*100)+'% success · '+(accessory?'3 identical +'+rank+' pieces · no scroll':'1 scroll'+(_upgTrina?' + 1 Trina (base '+Math.round(upgradeChance(rank)*100)+'% + 30 points, max 100%)':'')):'Success chance shown before you begin';
+  $('upg-warning').textContent=rank>=max?'This item has reached +'+max+'. Choose another item.':it&&forgeUpgradeChance(rank)===1?'Guaranteed rank. '+(accessory?'Three pieces are consumed to create one.':'This attempt cannot fail.'):accessory?'Failure destroys ALL THREE accessories and consumes the gold.':'Failure permanently destroys the item. Gold, scroll and any selected Trina are consumed.';
+  var booster=$('upg-trina');booster.hidden=accessory;booster.disabled=_upgradeBusy||!it||accessory||upgradeChance(rank)>=1||rank>=max;
+  booster.setAttribute('aria-pressed',!!_upgTrina);booster.textContent=_upgTrina?'✦ Trina selected · remove':'✦ Add Trina · +30 percentage points';
+  $('upg-materials').replaceChildren();
+  if(accessory){
+    $('upg-scroll-slot').textContent=(1+copies.length)+'/3 copies';
+    $('upg-scroll-slot').setAttribute('aria-label','Matching accessories in your inventory');
+    var materialText=document.createElement('p');materialText.textContent=copies.length===2?'Materials: 3 × '+it.n+' +'+rank:'Missing '+(2-copies.length)+' more unlocked '+it.n+' +'+rank+'. Equipped and locked copies are protected.';$('upg-materials').appendChild(materialText);
+  }else $('upg-scroll-slot').setAttribute('aria-label','Add upgrade scroll');
+  $('upg-preview').textContent=it&&rank<max?'Next rank: '+upgradeScale(it).toFixed(2)+'× → '+upgradeScale({...it,upg:rank+1}).toFixed(2)+'× core stats ('+Math.round((upgradeScale({...it,upg:rank+1})/upgradeScale(it)-1)*100)+'% increase)\n'+getItemStats({...it,upg:rank+1}):'';
+  $('upg-item-slot').disabled=$('upg-scroll-slot').disabled=_upgradeBusy;
+  $('upgrade-close').textContent='×';$('upgrade-close').setAttribute('aria-label',_upgradeBusy?'Skip reveal and close forge':'Close forge');
 }
-
 function doUpgrade() {
-  if (!_upgItem || _upgScrollIdx < 0) return;
-  var it = _upgItem;
-
-  var rates = [1, 0.95, 0.85, 0.7, 0.55, 0.35, 0.2, 0.08];
-  var lv = it.upg || 0;
-  var rate = rates[Math.min(lv, rates.length - 1)];
-  var result = document.getElementById('upg-result');
-  var slot = document.getElementById('upg-item-slot');
-  // Scroll already consumed in pickUpgScroll
-
-  // ── Compute outcome and apply it immediately ──
-  var outcome;
-  if (Math.random() < rate) {
-    it.upg = (it.upg || 0) + 1;
-    outcome = 'success';
-  } else if (lv >= 4 && Math.random() < 0.5) {
-    inv[_upgItemIdx] = null;
-    outcome = 'destroy';
-  } else {
-    it.upg = Math.max(0, (it.upg || 0) - 1);
-    outcome = 'downgrade';
+  if(_upgradeBusy)return;
+  var it=_upgItem,idx=_upgItemIdx,accessory=isAccessory(it),rank=itemRank(it),copies=accessory?accessoryIngredients(it,inv):[];
+  if(!it||inv[idx]!==it||!isAuctionGear(it)||it.locked||rank>=itemMaxUpgrade(it))return;
+  if(accessory?copies.length!==2:!inv[_upgScrollIdx]||inv[_upgScrollIdx].locked||inv[_upgScrollIdx].t!=='scroll'){addLog(accessory?'Three identical unlocked accessories at the same rank are required.':'Select an unlocked item and scroll again.');checkUpgReady();return;}
+  if(!accessory&&_upgTrina&&(!inv.includes(_upgTrina)||_upgTrina.locked||_upgTrina.id!==158)){addLog('Select an available, unlocked Trina again.');return;}
+  var cost=accessory?accessoryCombineCost(it):25+rank*35;
+  if(gold<cost){addLog('Upgrade costs '+cost+'g.');return;}
+  var success=Math.random()<forgeUpgradeChance(rank);_upgradeBusy=true;gold-=cost;
+  if(accessory)copies.forEach(copy=>inv[inv.indexOf(copy)]=null);
+  else{
+    if((inv[_upgScrollIdx].qty||1)>1)inv[_upgScrollIdx].qty--;else inv[_upgScrollIdx]=null;
+    if(_upgTrina){var ti=inv.indexOf(_upgTrina);if((_upgTrina.qty||1)>1)_upgTrina.qty--;else inv[ti]=null;}
   }
-
-  // ── Item stays in the slot on success/downgrade so you can keep upgrading ──
-  if (outcome === 'destroy') {
-    _upgItem = null;
-    _upgItemIdx = -1;
-  }
-
-  // Scroll is consumed — clear the scroll slot (button reappears when a new scroll is added)
-  _upgScrollIdx = -1;
-  document.getElementById('upg-scroll-slot').className = 'upg-slot';
-  document.getElementById('upg-scroll-slot').innerHTML = 'Scroll';
-  document.getElementById('upgrade-btn').style.display = 'none';
-
-  // ── Closing animation: white light swallows the item ──
-  result.innerHTML = '<span style="color:#fff;font-weight:bold">⚒️ Upgrading...</span>';
-  var flash = document.createElement('div');
-  flash.className = 'upg-flash';
-  flash.style.background = 'radial-gradient(circle, #ffffff 0%, rgba(255,255,255,0.7) 55%, transparent 100%)';
-  flash.style.animation = 'upgClose 0.45s ease-out forwards';
-  slot.appendChild(flash);
-  slot.style.animation = 'upgShake 0.35s';
-  setTimeout(function() { slot.style.animation = ''; }, 400);
-  if (typeof addShake === 'function') addShake(0.12);
-
-  // ── Reveal: flash the outcome color, then show the result ──
-  setTimeout(function() {
-    var color, text, slotHTML;
-    if (outcome === 'success') {
-      color = '#ffcc00'; text = '✅ SUCCESS! ' + it.n + ' → +' + it.upg;
-      slotHTML = it.icon + '<br>' + it.upg;
-      flash.style.background = 'radial-gradient(circle, #fffbe0 0%, rgba(255,204,0,0.85) 50%, transparent 100%)';
-    } else if (outcome === 'destroy') {
-      color = '#ff4444'; text = '💥 ' + it.n + ' DESTROYED!';
-      slotHTML = '💔';
-      flash.style.background = 'radial-gradient(circle, #ffdddd 0%, rgba(255,60,60,0.9) 50%, transparent 100%)';
-    } else {
-      color = '#ff8844'; text = '⬇ ' + it.n + ' downgraded to +' + it.upg;
-      slotHTML = it.icon + '<br>' + it.upg;
-      flash.style.background = 'radial-gradient(circle, #ffe8d0 0%, rgba(255,136,68,0.85) 50%, transparent 100%)';
-    }
-    result.innerHTML = '<span style="color:' + color + ';font-weight:bold;font-size:14px;text-shadow:0 0 8px ' + color + '">' + text + '</span>';
-    slot.className = (outcome === 'destroy') ? 'upg-slot' : 'upg-slot filled';
-    slot.innerHTML = slotHTML;
-    if (outcome !== 'destroy') {
-      var clr = '#' + itemColor(it).toString(16).padStart(6, '0');
-      slot.style.color = clr; slot.style.borderColor = clr;
-    }
-    slot.style.animation = 'upgShake 0.3s';
-    flash.style.animation = 'upgReveal 0.6s ease-out forwards';
-    setTimeout(function() {
-      if (flash.parentNode) flash.parentNode.removeChild(flash);
-      slot.style.animation = '';
-    }, 650);
-    if (outcome === 'success' && typeof addShake === 'function') addShake(0.22);
-    else if (outcome === 'destroy' && typeof addShake === 'function') addShake(0.35);
-  }, 500);
-
-  recalc();
-  updInv();
-  autoSave();
+  _upgTrina=null;
+  if(success){it.upg=rank+1;delete it.failures;}else inv[idx]=null;
+  _upgradeReveal={success,item:it,idx,name:it.n,rank:rank+1,accessory};_upgScrollIdx=-1;
+  // Resolve ownership before animation or repeat taps; persistence is manual.
+  refreshStats();markSaveDirty();
+  $('upgrade-popup').dataset.state='forging';$('upg-result').textContent=accessory?'Three souls of metal intertwine…':'The runes awaken… the forge decides.';
+  checkUpgReady();
+  _upgradeTimer=setTimeout(finishUpgradeReveal,matchMedia('(prefers-reduced-motion: reduce)').matches?100:2400);
 }
+function upgradeChance(rank) { return [1,1,.9,.8,.7,.6,.5,.4,.3,.25][rank]||0; }
 
-// â”€â”€ Inventory: sell junk + sort â”€â”€
 function sellJunk() {
   var gearTypes = ['weapon','shield','helmet','gauntlet','pauldron','boots','gloves','ring','earring','pendant','belt','acc','armor'];
   var total = 0, sold = 0;
@@ -589,22 +479,22 @@ function sellJunk() {
     if (!it || it.locked || !gearTypes.includes(it.t)) continue;
     if (it.tier !== 'c' && it.tier !== 'r') continue;
     var tc = TIERS[it.tier] || TIERS.c;
-    total += Math.floor((it.cost || 50) * (tc.costMul || 1) * 0.4);
+    total += Math.floor(Math.floor(auctionFullValue(it) * 0.4) * 0.5);
     inv[i] = null;
     sold++;
   }
   if (sold > 0) {
     gold += total;
-    addLog('🗑️ Sold ' + sold + ' junk (Common+Rare) for ' + total + 'g');
+    addLog('🗑️ Sold ' + sold + ' junk (inventory quick sale, 50% payout) for ' + total + 'g');
   } else {
     addLog('No junk (Common/Rare) to sell.');
   }
   if (_selectedInvIdx >= 0) _selectedInvIdx = -1;
-  updInv(); autoSave();
+  updInv(); markSaveDirty();
 }
 
 function sortInventory() {
-  var tierRank = { u: 5, e: 4, l: 3, r: 2, c: 1 };
+  var tierRank = { u: 5, l: 4, e: 3, r: 2, c: 1 };
   var items = [];
   for (var i = 0; i < 24; i++) { if (inv[i]) items.push(inv[i]); }
   items.sort(function(a, b) {
@@ -621,7 +511,7 @@ function sortInventory() {
 }
 
 function sortStash() {
-  var tierRank = { u: 5, e: 4, l: 3, r: 2, c: 1 };
+  var tierRank = { u: 5, l: 4, e: 3, r: 2, c: 1 };
   var items = [];
   for (var i = 0; i < 28; i++) { if (stash[i]) items.push(stash[i]); }
   items.sort(function(a, b) {
@@ -643,71 +533,28 @@ function saveLoadout(i) {
   for (var k in equip) lo[k] = (equip[k] && equip[k]._uid) ? equip[k]._uid : null;
   loadouts[i] = lo;
   addLog('💾 Loadout ' + (i + 1) + ' saved');
-  autoSave();
+  markSaveDirty();
 }
 
 function loadLoadout(i) {
-  if (i < 0 || i > 2 || !loadouts || !loadouts[i]) { addLog('Loadout ' + (i + 1) + ' is empty!'); return; }
-  var lo = loadouts[i];
-
-  // Map every item we currently own (equipped + inventory) by its unique id
-  var owned = {};
-  for (var k in equip) { if (equip[k] && equip[k]._uid) owned[equip[k]._uid] = { src: 'equip', key: k }; }
-  for (var idx = 0; idx < 24; idx++) { if (inv[idx] && inv[idx]._uid) owned[inv[idx]._uid] = { src: 'inv', key: idx }; }
-
-  // Validate that every item in the loadout is still owned
-  var plan = {}, missing = [];
-  for (var k in lo) {
-    var uid = lo[k];
-    if (!uid) continue;
-    if (owned[uid]) plan[k] = owned[uid];
-    else missing.push(k);
+  var lo=loadouts[i]; if(!lo)return;
+  var owned=inv.filter(Boolean).concat(Object.values(equip).filter(Boolean)), used=new Set(), next={};
+  for(var slot of Object.keys(equip)) {
+    var uid=lo[slot]; next[slot]=null; if(!uid)continue;
+    var it=owned.find(function(x) { return x._uid===uid; });
+    if(!it || used.has(uid) || !canEquip(P,it,slot)) { addLog('Loadout is missing an item or a requirement is not met.'); return; }
+    used.add(uid); next[slot]=it;
   }
-  if (missing.length > 0) {
-    addLog('⚠️ Cannot load Loadout ' + (i + 1) + ' — missing: ' + missing.join(', '));
-    return;
-  }
-
-  // Capacity check so no item is ever lost
-  var displaced = 0, freed = 0;
-  for (var pk in plan) {
-    if (plan[pk].src === 'inv') freed++;
-    if (equip[pk]) displaced++;
-  }
-  var emptyInv = 0;
-  for (var idx = 0; idx < 24; idx++) if (!inv[idx]) emptyInv++;
-  if (displaced - freed > emptyInv) { addLog('⚠️ Inventory full — cannot swap to Loadout ' + (i + 1) + '.'); return; }
-
-  // Move the real items out of their current homes (no clones, no duplicates)
-  var toEquip = {};
-  for (var k2 in plan) {
-    var loc = plan[k2];
-    toEquip[k2] = loc.src === 'equip' ? equip[loc.key] : inv[loc.key];
-    if (loc.src === 'equip') equip[loc.key] = null; else inv[loc.key] = null;
-  }
-  // Collect items currently in the target slots (they get returned to inventory)
-  var displacedItems = [];
-  for (var k3 in toEquip) {
-    if (equip[k3]) displacedItems.push(equip[k3]);
-  }
-  // Apply the loadout
-  for (var k4 in toEquip) equip[k4] = toEquip[k4];
-  // Put displaced items back into inventory
-  for (var d = 0; d < displacedItems.length; d++) {
-    var eIdx = inv.indexOf(null);
-    if (eIdx >= 0) inv[eIdx] = displacedItems[d];
-  }
-
-  refreshStats();
-  addLog('📂 Loadout ' + (i + 1) + ' equipped');
+  var remaining=owned.filter(function(it) { return !used.has(it._uid); });
+  if(remaining.length>inv.length) { addLog('Inventory full. Loadout was not changed.'); return; }
+  inv.fill(null); remaining.forEach(function(it,j) { inv[j]=it; }); Object.assign(equip,next); refreshStats();
 }
 
-// ── Lock/unlock the selected inventory item (protects it from sell-junk) ──
 function toggleLockSelected() {
   if (_selectedInvIdx < 0 || !inv[_selectedInvIdx]) { addLog('Select an item first.'); return; }
   inv[_selectedInvIdx].locked = !inv[_selectedInvIdx].locked;
   addLog(inv[_selectedInvIdx].locked ? '🔒 Item locked' : '🔓 Item unlocked');
-  updInv(); autoSave();
+  updInv(); markSaveDirty();
 }
 
 // â”€â”€ Sell menu at Merchant â”€â”€
@@ -735,7 +582,7 @@ function openSellMenu() {
       if (!it || it.locked || !gearTypes.includes(it.t)) continue;
       if (it.tier === 'c') {
         var tc = TIERS[it.tier] || TIERS.c;
-        total += Math.floor((it.cost || 50) * tc.costMul * 0.4);
+        total += Math.floor(auctionFullValue(it) * 0.4);
         inv[i] = null;
         sold++;
       }
@@ -743,7 +590,7 @@ function openSellMenu() {
     if (sold > 0) {
       gold += total;
       addLog('Sold ' + sold + ' common items for ' + total + 'g');
-      updInv(); autoSave(); openSellMenu();
+      updInv(); markSaveDirty(); openSellMenu();
     } else {
       addLog('No common items to sell.');
     }
@@ -760,7 +607,7 @@ function openSellMenu() {
       if (!it || it.locked || !gearTypes.includes(it.t)) continue;
       if (it.tier === 'r') {
         var tc = TIERS[it.tier] || TIERS.r;
-        total += Math.floor((it.cost || 50) * tc.costMul * 0.4);
+        total += Math.floor(auctionFullValue(it) * 0.4);
         inv[i] = null;
         sold++;
       }
@@ -768,7 +615,7 @@ function openSellMenu() {
     if (sold > 0) {
       gold += total;
       addLog('Sold ' + sold + ' rare items for ' + total + 'g');
-      updInv(); autoSave(); openSellMenu();
+      updInv(); markSaveDirty(); openSellMenu();
     } else {
       addLog('No rare items to sell.');
     }
@@ -778,16 +625,17 @@ function openSellMenu() {
     (function(idx) {
       var it = inv[idx];
       var tc = TIERS[it.tier] || TIERS.c;
-      var price = Math.floor((it.cost || 50) * tc.costMul * 0.4);
+      var price = Math.floor(auctionFullValue(it) * 0.4);
       var b = document.createElement('button');
-      b.textContent = it.icon + ' ' + it.n + ' (+' + (it.upg||0) + ') — ' + price + 'g';
+      b.innerHTML = itemIconHTML(it,38) + ' ' + it.n + ' (+' + (it.upg||0) + ') — ' + price + 'g';
       b.style.cssText = 'display:block;width:100%;margin:2px 0;padding:8px;background:rgba(255,255,255,0.08);border:1px solid #555;border-radius:6px;color:#fff;font-size:11px;cursor:pointer;text-align:left';
       b.addEventListener('click', function() {
+        if(inv[idx]!==it || it.locked)return;
         gold += price;
         inv[idx] = null;
         addLog('Sold ' + it.n + ' for ' + price + 'g');
         updInv();
-        autoSave();
+        markSaveDirty();
         openSellMenu(); // refresh
       });
       actions.appendChild(b);
@@ -823,9 +671,7 @@ function updateStash() {
         s.style.borderColor = '#' + (itemColor(it) || 0x999999).toString(16).padStart(6, '0');
         s.style.color = s.style.borderColor;
         s.style.background = 'rgba(0,0,0,0.3)';
-        s.textContent = it.icon;
-        if ((it.qty || 0) > 1) s.textContent += '\n' + it.qty;
-        if ((it.upg || 0) > 0) s.textContent += '\n+' + it.upg;
+        renderItemSlot(s,it);
         s.addEventListener('mouseenter', (function(item) {
           return function(e) { showTooltip(item, e.clientX, e.clientY); };
         })(it));
@@ -838,7 +684,7 @@ function updateStash() {
             e.stopPropagation();
             // Move from stash back to inventory
             var si = inv.indexOf(null);
-            if (si >= 0) { inv[si] = stash[idx]; stash[idx] = null; updateStash(); updInv(); hideTooltip(); autoSave(); }
+            if (si >= 0) { inv[si] = stash[idx]; stash[idx] = null; updateStash(); updInv(); hideTooltip(); markSaveDirty(); }
             else addLog('Inventory full!');
           };
         })(i);
@@ -859,8 +705,7 @@ function updateStash() {
         cell.style.borderColor = '#' + (itemColor(invItem) || 0x999999).toString(16).padStart(6, '0');
         cell.style.color = cell.style.borderColor;
         cell.style.background = 'rgba(0,0,0,0.3)';
-        cell.textContent = invItem.icon;
-        if ((invItem.qty || 0) > 1) cell.textContent += '\n' + invItem.qty;
+        renderItemSlot(cell,invItem);
         cell.title = invItem.n;
         cell.addEventListener('mouseenter', (function(item) {
           return function(e) { showTooltip(item, e.clientX, e.clientY); };
@@ -877,7 +722,7 @@ function updateStash() {
             var si = stash.indexOf(null);
             if (si < 0) { addLog('Stash full!'); return; }
             stash[si] = it; inv[idx] = null;
-            updateStash(); updInv(); hideTooltip(); autoSave();
+            updateStash(); updInv(); hideTooltip(); markSaveDirty();
             addLog('📦 Stored ' + it.n);
           };
         })(j);

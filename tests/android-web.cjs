@@ -1,0 +1,11 @@
+module.exports=async function({test,assert}) {
+ await test('android: native backup uses the document picker and reports cancellation',async p=>{
+  const r=await p.evaluate(async()=>{gold=4321;let payload;window.Capacitor={isNativePlatform:()=>true,Plugins:{GameFiles:{exportSave:async args=>{payload=args;return {saved:true};}}}};const exported=await exportSaveBackup(),saved=JSON.parse(payload.json);window.Capacitor.Plugins.GameFiles.exportSave=async()=>({saved:false});const cancelled=await exportSaveBackup();showSaveTransfer();return {exported,cancelled,savedGold:saved.gold,text:$('save-transfer').textContent,gold};});assert(r.exported);assert.equal(r.cancelled,false);assert.equal(r.savedGold,4321);assert.equal(r.gold,4321);assert(r.text.includes('bundled in this APK'));assert(!r.text.includes('open the hosted game in Safari'));return r;
+ });
+ await test('android: packaged releases bypass browser caching while web keeps it',async p=>{
+  const r=await p.evaluate(async()=>{let calls=0;const register=navigator.serviceWorker.register.bind(navigator.serviceWorker);navigator.serviceWorker.register=()=>{calls++;return Promise.reject(Error('test registration'));};window.Capacitor={isNativePlatform:()=>true};initializeReleaseUpdates();const nativeCalls=calls;window.Capacitor={isNativePlatform:()=>false};initializeReleaseUpdates();await Promise.resolve();navigator.serviceWorker.register=register;return {nativeCalls,webCalls:calls};});assert.equal(r.nativeCalls,0);assert.equal(r.webCalls,1);return r;
+ });
+ await test('android: save transfer preserves a full 84-adventurer roster',async p=>{
+  const r=await p.evaluate(()=>{while(companions.length<MAX_COMPANIONS)spawnCompanion('warrior',[0,0,0],'town');partyMembers=[0,1,2,3,4];gold=729;const json=JSON.stringify(captureSaveData()),read=readSaveBackup(json);restoreSaveBackup(json);const excessive=JSON.parse(json);excessive.companions.push({...excessive.companions[0]});let rejects=false;try{readSaveBackup(JSON.stringify(excessive));}catch(e){rejects=true;}return {read:read.companions.length,restored:companions.length,party:partyMembers.length,gold,rejects};});assert.equal(r.read,84);assert.equal(r.restored,84);assert.equal(r.party,5);assert.equal(r.gold,729);assert(r.rejects);return r;
+ });
+};

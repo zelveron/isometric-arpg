@@ -1,142 +1,67 @@
-// ========================================
-// SKILL TREE SYSTEM
-// openSkillTree:  show the skill tree popup with all 6 class skills
-// equipSkill:     equip a selected skill into one of the 3 active slots
-// updateSkillButtons: refresh the 3 skill buttons on screen
-// ========================================
-
-var _pendingSkillId = -1;  // skill selected, waiting for slot choice
-
-function openSkillTree() {
-  var grid = document.getElementById('skill-grid');
-  var slotSelect = document.getElementById('skill-slot-select');
-  var popup = document.getElementById('skill-tree-popup');
-
-  if (!grid || !PCLS) return;
-
-  grid.innerHTML = '';
-  _pendingSkillId = -1;
-  slotSelect.style.display = 'none';
-
-  // Render all skills in the tree (including the Lv.50 ultimate)
-  for (var i = 0; i < PCLS.skills.length; i++) {
-    var sk = PCLS.skills[i];
-    var unlocked = P.lv >= sk.lvlReq;
-    var equipped = P.skillSlots.indexOf(sk.id) >= 0;
-
-    var card = document.createElement('div');
-    card.className = 'skill-card';
-    if (!unlocked) card.className += ' locked';
-    if (equipped) card.className += ' equipped';
-    if (sk.ultimate) card.style.borderColor = '#ffcc00';
-
-    var slotLabel = '';
-    if (sk.ultimate) {
-      slotLabel = unlocked ? ' ⭐ Auto' : '';
-    } else if (equipped) {
-      var slotIdx = P.skillSlots.indexOf(sk.id);
-      slotLabel = ' [Slot ' + (slotIdx + 1) + ']';
-    }
-
-    card.innerHTML =
-      '<div class="sk-icon">' + sk.icon + '</div>' +
-      '<div class="sk-name">' + sk.name + slotLabel + '</div>' +
-      '<div class="sk-lvl">' + (sk.ultimate ? (unlocked ? '⭐ ULTIMATE' : '🔒 ULTIMATE — Lv.' + sk.lvlReq) : (unlocked ? '⚡ Lv.' + sk.lvlReq : '🔒 Lv.' + sk.lvlReq)) + '</div>' +
-      '<div class="sk-desc">' + sk.desc + '</div>' +
-      '<div class="sk-stats">' +
-        (sk.dmgMult ? (sk.dmgMult > 0 ? '⚔️' + sk.dmgMult.toFixed(1) + 'x ATK ' : (sk.dmgMult < 0 ? '💚' + Math.abs(sk.dmgMult).toFixed(1) + 'x ATK ' : '')) : '') +
-        'CD:' + sk.cd + 's 💧' + sk.mana +
-      '</div>';
-
-    // Ultimates auto-unlock on their own button — no slot equipping needed
-    if (unlocked && !sk.ultimate) {
-      card.onclick = (function(skillId) {
-        return function() {
-          _pendingSkillId = skillId;
-          slotSelect.style.display = 'flex';
-          // Highlight selected card
-          var cards = grid.querySelectorAll('.skill-card');
-          for (var c = 0; c < cards.length; c++) cards[c].style.borderColor = '#444';
-          this.style.borderColor = '#f0c040';
-        };
-      })(sk.id);
-    }
-
+// Five-slot loadout. Ability IDs, rather than button positions, own cooldowns.
+var _pendingSkillId=-1, _skillFilter='all';
+function openSkillTree(){
+  if(!PCLS)return;
+  clearGameInput();
+  _pendingSkillId=-1;$('skill-assignment-status').textContent='';
+  renderSkillTree();$('skill-tree-popup').style.display='block';
+}
+function filterSkillTree(filter){
+  if(!['all','available','equipped'].includes(filter))return;
+  _skillFilter=filter;_pendingSkillId=-1;renderSkillTree();
+}
+function renderSkillTree(){
+  var grid=$('skill-grid'),scroll=grid.scrollTop;grid.replaceChildren();
+  document.querySelectorAll('[data-skill-filter]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.skillFilter===_skillFilter));
+  var skills=PCLS.skills.slice().sort((a,b)=>a.lvlReq-b.lvlReq||a.id-b.id);
+  for(var sk of skills){
+    var unlocked=P.lv>=sk.lvlReq,slot=P.skillSlots.indexOf(sk.id),equipped=slot>=0||sk.ultimate&&unlocked;
+    if(_skillFilter==='available'&&!unlocked||_skillFilter==='equipped'&&!equipped)continue;
+    var card=document.createElement('button');card.type='button';card.className='skill-card'+(!unlocked?' locked':'')+(equipped?' equipped':'');
+    card.dataset.skillId=sk.id;card.setAttribute('aria-pressed',sk.id===_pendingSkillId);
+    // All names and descriptions are authored class data, never save text.
+    card.innerHTML='<span class="sk-icon">'+sk.icon+'</span><span class="sk-content"><span class="sk-name">'+sk.name+'</span><span class="sk-lvl">'+(!unlocked?'Unlocks at Lv.'+sk.lvlReq:sk.ultimate?'Ultimate · R':slot>=0?'Slot '+(slot+1):'Unlocked · Lv.'+sk.lvlReq)+'</span><span class="sk-desc">'+sk.desc+'</span><span class="sk-stats">'+sk.mana+' mana · '+sk.cd+'s cooldown'+(sk.windup?' · '+sk.windup+'s cast':'')+'</span></span>';
+    card.onclick=(id=>()=>{_pendingSkillId=id;$('skill-assignment-status').textContent='';refreshSkillSelection();})(sk.id);
     grid.appendChild(card);
   }
-
-  // Slot selection buttons
-  for (var j = 0; j < 3; j++) {
-    var btn = document.getElementById('slot-btn-' + j);
-    if (!btn) continue;
-    var currentSkill = PCLS.skills.find(function(s) { return s.id === P.skillSlots[j]; });
-    btn.textContent = 'Slot ' + (j + 1) + (currentSkill ? ': ' + currentSkill.icon : '');
-    btn.onclick = (function(slotIdx) {
-      return function() { equipSkill(slotIdx); };
-    })(j);
-  }
-
-  popup.style.display = 'block';
+  grid.scrollTop=scroll;refreshSkillSelection();
 }
-
-function equipSkill(slotIdx) {
-  if (_pendingSkillId < 0) return;
-
-  // Check level requirement
-  var sk = PCLS.skills.find(function(s) { return s.id === _pendingSkillId; });
-  if (!sk || P.lv < sk.lvlReq) return;
-
-  // If skill is already in another slot, swap
-  var oldSlot = P.skillSlots.indexOf(_pendingSkillId);
-  if (oldSlot >= 0 && oldSlot !== slotIdx) {
-    P.skillSlots[oldSlot] = P.skillSlots[slotIdx];
+function refreshSkillSelection(){
+  var chosen=PCLS.skills.find(s=>s.id===_pendingSkillId),assignable=chosen&&!chosen.ultimate&&P.lv>=chosen.lvlReq;
+  $('skill-selection-summary').textContent=!chosen?'Select a skill from the list.':chosen.name+(chosen.ultimate?' · Uses the separate ultimate button.':P.lv<chosen.lvlReq?' · Unlocks at level '+chosen.lvlReq+'.':' · Tap a slot below to assign.');
+  document.querySelectorAll('#skill-grid .skill-card').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.skillId)===_pendingSkillId));
+  for(let i=0;i<GAME_RULES.skillSlots;i++){
+    var button=$('slot-btn-'+i),skill=P.skills[i];button.disabled=!assignable;
+    button.innerHTML='<small>Slot '+(i+1)+'</small><span class="slot-icon">'+skill.icon+'</span><span>'+skill.name+'</span>'+(P.lv<skill.lvlReq?'<small>Lv.'+skill.lvlReq+'</small>':'');
+    button.setAttribute('aria-label',(assignable?'Assign '+chosen.name+' to ':'')+'Slot '+(i+1)+' · '+skill.name);
+    button.classList.toggle('chosen',!!chosen&&P.skillSlots[i]===chosen.id);
+    button.onclick=()=>equipSkill(i);
   }
-
-  P.skillSlots[slotIdx] = _pendingSkillId;
-  rebuildSkills();
-  updateSkillButtons();
-  addLog('Equipped ' + sk.icon + ' ' + sk.name + ' to Slot ' + (slotIdx + 1));
-
-  // Refresh the tree
-  openSkillTree();
-  autoSave();
+  var ultimate=P.ultimateSkill;
+  $('skill-ultimate-note').textContent=ultimate?ultimate.icon+' '+ultimate.name+' · '+(P.lv>=ultimate.lvlReq?'Separate ultimate button / R':'Ultimate unlocks at Lv.'+ultimate.lvlReq):'';
 }
-
-function updateSkillButtons() {
-  for (var i = 0; i < 3; i++) {
-    var el = document.getElementById('sk' + i);
-    if (!el) continue;
-    if (!P.skills[i]) { el.innerHTML = ''; continue; }
-    var cd = P.cds[i] || 0;
-    if (cd > 0) {
-      // Show radial cooldown sweep + seconds remaining
-      el.innerHTML = P.skills[i].icon +
-        '<div class="cd-sweep" style="display:block"></div>' +
-        '<div class="cd-overlay" style="display:flex">' + Math.ceil(cd) + '</div>';
-    } else {
-      el.innerHTML = P.skills[i].icon +
-        '<div class="cd-sweep" style="display:none"></div>' +
-        '<div class="cd-overlay" style="display:none"></div>';
-    }
-  }
+function equipSkill(slotIdx){
+  if(!Number.isInteger(slotIdx)||slotIdx<0||slotIdx>=GAME_RULES.skillSlots)return false;
+  var sk=PCLS.skills.find(s=>s.id===_pendingSkillId);
+  if(!sk||sk.ultimate||P.lv<sk.lvlReq)return false;
+  var oldSlot=P.skillSlots.indexOf(sk.id),swap=oldSlot>=0&&oldSlot!==slotIdx;
+  if(swap)P.skillSlots[oldSlot]=P.skillSlots[slotIdx];
+  P.skillSlots[slotIdx]=sk.id;rebuildSkills();
+  var message=sk.name+' assigned to Slot '+(slotIdx+1)+(swap?' · swapped with Slot '+(oldSlot+1):'')+'.';
+  addLog(message);renderSkillTree();$('skill-assignment-status').textContent=message;markSaveDirty();return true;
 }
-
-// Close button
-document.addEventListener('DOMContentLoaded', function() {
-  var closeBtn = document.getElementById('skill-tree-close');
-  if (closeBtn) {
-    closeBtn.addEventListener('click', function() {
-      document.getElementById('skill-tree-popup').style.display = 'none';
-    });
+function updateSkillButtons(){
+  for(var i=0;i<GAME_RULES.skillSlots;i++){
+    var el=$('sk'+i),skill=P.skills[i];if(!el)continue;
+    if(!skill){el.disabled=true;el.textContent=String(i+1);continue;}
+    var locked=P.lv<skill.lvlReq,cd=P.cooldowns?.[skill.id]||0;
+    el.disabled=locked;el.classList.toggle('skill-locked',locked);
+    el.setAttribute('aria-label','Skill '+(i+1)+': '+skill.name+(locked?' · unlocks at level '+skill.lvlReq:''));
+    el.title=skill.name+' · '+skill.mana+' mana · '+skill.cd+'s cooldown';
+    el.innerHTML='<span class="skill-icon">'+skill.icon+'</span><span class="skill-hotkey">'+(i+1)+'</span>'+(locked?'<span class="skill-level">Lv.'+skill.lvlReq+'</span>':'')+'<div class="cd-sweep" style="display:'+(cd>0?'block':'none')+'"></div><div class="cd-overlay" style="display:'+(cd>0?'flex':'none')+'">'+Math.ceil(cd)+'</div>';
   }
-});
-
-// Also set up immediately since DOMContentLoaded may have already fired
-setTimeout(function() {
-  var closeBtn = document.getElementById('skill-tree-close');
-  if (closeBtn) {
-    closeBtn.onclick = function() {
-      document.getElementById('skill-tree-popup').style.display = 'none';
-    };
-  }
-}, 100);
+  var ultimate=P.ultimateSkill,btn=$('ult-btn');
+  if(btn&&ultimate){btn.style.display=P.lv>=ultimate.lvlReq?'flex':'none';$('ult-icon').textContent=ultimate.icon;btn.setAttribute('aria-label','Ultimate: '+ultimate.name+' · R');btn.title=ultimate.name+' · R';}
+}
+// HTML exists before these classic scripts execute; retain the pinned close header.
+document.getElementById('skill-tree-close').onclick=()=>$('skill-tree-popup').style.display='none';

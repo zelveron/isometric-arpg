@@ -1,5 +1,5 @@
 // ========================================
-// ITEMS & TIERS — 88 items across all tiers
+// ITEM IDENTITIES — final power budgets are applied by itemization.js
 // ========================================
 const TIERS = {
   c: { n: 'Common',    clr: 0x999999, mult: 1.0, costMul: 1   },
@@ -155,6 +155,153 @@ const ITEMS = [
   { id:122, n:'Chaos Loop',         t:'ring',    cls:'all', icon:'💍', tier:'l', atk:22, intB:6, lightningRes:8, reqLv:50, cost:2800 },
   { id:123, n:'Chaos Pendant',      t:'pendant', cls:'all', icon:'📿', tier:'l', hpB:140, atk:18, reqLv:52, cost:3400 }
 ];
+
+// Regional sidegrades between early rare gear and level 28 epic weapons.
+ITEMS.push(...[
+  {
+    "id": 130,
+    "n": "Moonward Longsword",
+    "t": "weapon",
+    "cls": "warrior",
+    "icon": "⚔️",
+    "atk": 59,
+    "strB": 3,
+    "tier": "r",
+    "region": "moonfen",
+    "reqLv": 18,
+    "cost": 610,
+    "desc": "Moonfen craftsmanship: pale silver, jade inlays and crescent emblems."
+  },
+  {
+    "id": 131,
+    "n": "Wispfang Dagger",
+    "t": "weapon",
+    "cls": "assassin",
+    "icon": "🗡️",
+    "atk": 61,
+    "dexB": 2,
+    "tier": "r",
+    "region": "moonfen",
+    "reqLv": 18,
+    "cost": 610,
+    "desc": "Moonfen craftsmanship: pale silver, jade inlays and crescent emblems."
+  },
+  {
+    "id": 132,
+    "n": "Moonwing Bow",
+    "t": "weapon",
+    "cls": "archer",
+    "icon": "🏹",
+    "atk": 57,
+    "dexB": 3,
+    "tier": "r",
+    "region": "moonfen",
+    "reqLv": 18,
+    "cost": 610,
+    "desc": "Moonfen craftsmanship: pale silver, jade inlays and crescent emblems."
+  },
+  {
+    "id": 133,
+    "n": "Lanternbloom Staff",
+    "t": "weapon",
+    "cls": "mage",
+    "icon": "🪄",
+    "atk": 57,
+    "intB": 3,
+    "mana": 25,
+    "tier": "r",
+    "region": "moonfen",
+    "reqLv": 18,
+    "cost": 610,
+    "desc": "Moonfen craftsmanship: pale silver, jade inlays and crescent emblems."
+  },
+  {
+    "id": 134,
+    "n": "Aurelith Scepter",
+    "t": "weapon",
+    "cls": "priest",
+    "icon": "🔨",
+    "atk": 46,
+    "intB": 3,
+    "hpB": 20,
+    "tier": "r",
+    "region": "moonfen",
+    "reqLv": 18,
+    "cost": 610,
+    "desc": "Moonfen craftsmanship: pale silver, jade inlays and crescent emblems."
+  },
+  {
+    "id": 135,
+    "n": "Rootwoven Mantle",
+    "t": "armor",
+    "cls": "all",
+    "icon": "🦺",
+    "def": 29,
+    "hpB": 32,
+    "tier": "r",
+    "region": "moonfen",
+    "reqLv": 16,
+    "cost": 460,
+    "desc": "Moonfen craftsmanship: pale silver, jade inlays and crescent emblems."
+  },
+  {
+    "id": 136,
+    "n": "Moonwarden Helm",
+    "t": "helmet",
+    "cls": "all",
+    "icon": "👑",
+    "def": 18,
+    "mana": 20,
+    "tier": "r",
+    "region": "moonfen",
+    "reqLv": 16,
+    "cost": 460,
+    "desc": "Moonfen craftsmanship: pale silver, jade inlays and crescent emblems."
+  },
+  {
+    "id": 137,
+    "n": "Fenstrider Boots",
+    "t": "boots",
+    "cls": "all",
+    "icon": "👢",
+    "def": 12,
+    "dexB": 3,
+    "tier": "r",
+    "region": "moonfen",
+    "reqLv": 16,
+    "cost": 460,
+    "desc": "Moonfen craftsmanship: pale silver, jade inlays and crescent emblems."
+  },
+  {
+    "id": 138,
+    "n": "Aurelith Aegis",
+    "t": "shield",
+    "cls": "all",
+    "icon": "🛡️",
+    "def": 39,
+    "hpB": 24,
+    "tier": "r",
+    "region": "moonfen",
+    "reqLv": 16,
+    "cost": 460,
+    "desc": "Moonfen craftsmanship: pale silver, jade inlays and crescent emblems."
+  },
+  {
+    "id": 139,
+    "n": "Lantern Tear",
+    "t": "pendant",
+    "cls": "all",
+    "icon": "📿",
+    "def": 7,
+    "hpB": 36,
+    "mana": 28,
+    "tier": "r",
+    "region": "moonfen",
+    "reqLv": 16,
+    "cost": 460,
+    "desc": "Moonfen craftsmanship: pale silver, jade inlays and crescent emblems."
+  }
+]);
 
 // ── On-hit proc affixes (unique & legendary items) ──
 const PROCS = {
@@ -373,9 +520,10 @@ const ITEM_SETS = {
   }
 };
 
-function getActiveSetBonus() {
+function getActiveSetBonus(eq) {
+  eq = eq || equip;
   var equippedIds = [];
-  for (var k in equip) { if (equip[k]) equippedIds.push(equip[k].id); }
+  for (var k in eq) { if (eq[k]) equippedIds.push(eq[k].id); }
   var best = null;
   for (var sn in ITEM_SETS) {
     var set = ITEM_SETS[sn];
@@ -398,11 +546,26 @@ function findSetForItem(itemId) {
   return null;
 }
 
+function equippedSetCount(set,eq) {
+  return new Set(Object.values(eq||equip).filter(it=>it&&set.items.includes(it.id)).map(it=>it.id)).size;
+}
+function setBonusDescription(set) {
+  var labels={atk:'ATK',def:'DEF',hpB:'Max HP',fireRes:'Fire resistance',iceRes:'Ice resistance',lightningRes:'Lightning resistance',poisonRes:'Poison resistance'};
+  return Object.entries(labels).filter(([key])=>set.bonus[key]).map(([key,label])=>'+'+set.bonus[key]+(/Res$/.test(key)?'%':'')+' '+label).join(' · ');
+}
+function itemSetDescription(it,eq) {
+  eq=eq||equip;var active=getActiveSetBonus(eq);
+  return Object.entries(ITEM_SETS).filter(([,set])=>set.items.includes(it.id)).map(([key,set])=>{
+    var count=equippedSetCount(set,eq),state=active?.name===key?'ACTIVE':count>=set.minPieces?'Ready; another set is active':'Needs '+Math.max(0,set.minPieces-count)+' more distinct pieces';
+    return set.name+' — '+count+'/'+set.minPieces+' · '+state+'\n'+set.minPieces+' pieces: '+setBonusDescription(set);
+  }).join('\n');
+}
+
 function itemColor(it) { return TIERS[it.tier] ? TIERS[it.tier].clr : 0x999999; }
 function itemTierName(it) { return TIERS[it.tier] ? TIERS[it.tier].n : 'Common'; }
 
 function getItemStats(it) {
-  var t = TIERS[it.tier] || TIERS.c; var m = t.mult; var s = '';
+  var t = TIERS[it.tier] || TIERS.c; var m = t.mult * upgradeScale(it); var s = '';
   if (it.atk)  s += '⚔️ATK +' + (it.atk * m).toFixed(0) + ' ';
   if (it.def)  s += '🛡️DEF +' + (it.def * m).toFixed(0) + ' ';
   if (it.strB) s += '💪STR +' + (it.strB * m).toFixed(0) + ' ';
@@ -418,6 +581,7 @@ function getItemStats(it) {
   if (it.rangeB) s += '🎯Range +' + it.rangeB + ' ';
   if (it.dmgTakenB) s += '💔+Taken ' + Math.round(it.dmgTakenB * 100) + '% ';
   if (it.procRateB) s += '✨Proc +' + Math.round(it.procRateB * 100) + '% ';
+  for(var key of ['fireRes','iceRes','lightningRes','poisonRes'])if(it[key])s+='+'+(it[key]*itemTraitScale(it)).toFixed(1)+'% '+key.replace('Res',' resistance')+' ';
   return s || 'No stats';
 }
 
@@ -428,7 +592,7 @@ function getScaledStat(it, key) {
 
 // Return numeric stats object for comparison
 function parseStats(it) {
-  var t = TIERS[it.tier] || TIERS.c; var m = t.mult;
+  var t = TIERS[it.tier] || TIERS.c; var m = t.mult * upgradeScale(it);
   return {
     ATK: Math.round((it.atk || 0) * m),
     DEF: Math.round((it.def || 0) * m),
